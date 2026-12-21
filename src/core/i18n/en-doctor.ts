@@ -101,6 +101,7 @@ export const enDoctor = {
   'doc.protect.shortNames.one': '{short} is {long}.',
   'doc.protect.memory.ok': 'Memory folders are protected and are git repositories ({n}).',
   'doc.protect.memory.none': 'No memory folder is registered. Add one to protect it.',
+  'doc.protect.memory.notYet': 'Claude Code has not made its memory folder here yet; it is protected once it does: {path}.',
   'doc.protect.memory.missing': 'A registered memory folder does not exist: {path}.',
   'doc.protect.memory.noGit': 'The memory folders are protected, but not all are git repositories, so the answer summary cannot say what was pushed.',
 

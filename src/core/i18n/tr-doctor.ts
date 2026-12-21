@@ -102,6 +102,7 @@ export const trDoctor: Record<keyof typeof enDoctor, string> = {
   'doc.protect.shortNames.one': '{short} = {long}.',
   'doc.protect.memory.ok': '{n} hafıza klasörü korunuyor ve git deposu.',
   'doc.protect.memory.none': 'Kayıtlı hafıza klasörü yok. Korumak için bir tane ekle.',
+  'doc.protect.memory.notYet': 'Claude Code buradaki hafıza klasörünü henüz oluşturmadı; oluşturunca korunur: {path}.',
   'doc.protect.memory.missing': 'Kayıtlı bir hafıza klasörü yok: {path}.',
   'doc.protect.memory.noGit': 'Hafıza klasörleri korunuyor, ama hepsi git deposu değil; cevap sonu özeti neyin itildiğini söyleyemez.',
 

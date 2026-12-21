@@ -341,6 +341,10 @@ test('protection: the installed hook disagreeing, links, short names, memory fol
   assert.equal(check('protect.shortNames', healthyFacts({ platform: 'darwin' })).status, 'skip');
   assert.equal(check('protect.memory', healthyFacts({ memoryDirs: [] })).status, 'info');
   assert.equal(check('protect.memory', healthyFacts({ memoryDirs: [{ path: 'C:/m', exists: false, isRepo: false }] })).status, 'warn');
+  // Claude Code's own folder, not written to yet, as after a first install; a lost one beside it still warns.
+  const own = { path: 'C:/Users/ada/.claude/projects/C--Users-ada/memory', exists: false, isRepo: false };
+  assert.equal(check('protect.memory', healthyFacts({ memoryDirs: [own] })).status, 'info');
+  assert.equal(check('protect.memory', healthyFacts({ memoryDirs: [own, { path: 'C:/m', exists: false, isRepo: false }] })).status, 'warn');
   assert.equal(check('protect.memory', healthyFacts({ memoryDirs: [{ path: 'C:/m', exists: true, isRepo: false }] })).status, 'info');
 });
 
