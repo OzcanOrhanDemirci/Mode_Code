@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
-import { confirm, say, terminalIO, typed } from '../../src/cli/ask.js';
+import { beside, confirm, say, terminalIO, typed, wrapLine } from '../../src/cli/ask.js';
 import { setColor } from '../../src/cli/style.js';
 
 /** What `fn` writes to stdout, with stdout as a terminal of `columns` (or none). */
@@ -49,6 +49,39 @@ test('a long line is wrapped to the terminal at word boundaries, an indented one
   assert.equal(lines.join(' ').replace(/\s+/g, ' ').includes('before it makes any.'), true);
   // Without a terminal (a log, a pipe), lines are written whole.
   assert.equal(await captured(null, () => say(long)), `${long}\n`);
+});
+
+test("a list item's further lines start where its words do, whatever its mark and colour", () => {
+  assert.deepEqual(wrapLine('  ✓ The protection is connected; your settings are backed up', 40), [
+    '  ✓ The protection is connected; your',
+    '    settings are backed up',
+  ]);
+  assert.deepEqual(wrapLine('    \u001B[36m2\u001B[39m  Show, and write it into the conversation', 34), [
+    '    \u001B[36m2\u001B[39m  Show, and write it into',
+    '       the conversation',
+  ]);
+  // An address stays in one piece, for the terminal to open.
+  assert.deepEqual(wrapLine('What is new: https://github.com/example/example/releases', 30), ['What is new:', 'https://github.com/example/example/releases']);
+  // A sentence that opens with a number is no list item.
+  assert.deepEqual(wrapLine('3 files were written into the folder', 24), ['3 files were written', 'into the folder']);
+});
+
+test('a picture stands whole beside its lines, or is left out where they would have too little room', () => {
+  const mo = ['  ▀▀▀▀▀▀  ', ' ▀ ▀▀▀▀ ▀ '];
+  const lines = ['Mode_Code is ready.', '  Start a new session: the mode strip shows above the prompt.', '  For the control center: mode-code'];
+  const wide = beside(mo, lines, 100);
+  assert.deepEqual(wide, [`${mo[0]}  ${lines[0]}`, `${mo[1]}  ${lines[1]}`, `${' '.repeat(12)}${lines[2]}`]);
+  const narrow = beside(mo, lines, 50);
+  assert.deepEqual(narrow, [
+    `${mo[0]}  Mode_Code is ready.`,
+    `${mo[1]}    Start a new session: the mode strip`,
+    `${' '.repeat(14)}shows above the prompt.`,
+    `${' '.repeat(12)}${lines[2]}`,
+  ]);
+  const none = beside(mo, lines, 40);
+  assert.ok(!none.join('').includes('▀') && none.every((l) => l.length <= 40), none.join('\n'));
+  // More picture than lines: the picture is whole all the same.
+  assert.equal(beside(mo, ['ok'], 80).length, 2);
 });
 
 test('without a terminal to answer from, nothing is a yes: not even a question whose Enter is yes', async () => {
@@ -138,5 +171,17 @@ test("an indented question keeps its options and prompt under it, an option's fu
     assert.match(yes.asked, /^ {2}\u001B\[1mYeni sürüm/);
   } finally {
     setColor(false);
+  }
+});
+
+test('a question wider than the terminal is wrapped at its words, its hint in one piece on the last line', async () => {
+  const out = process.stdout;
+  const was = { isTTY: out.isTTY, columns: out.columns };
+  Object.assign(out, { isTTY: true, columns: 40 });
+  try {
+    const { asked } = await answered(['y'], () => confirm('en', '  May Claude turn on the packs a project needs by itself?', false));
+    assert.match(asked, / {2}May Claude turn on the packs a\n {2}project needs by itself\?\n(?:\u001B\[\w+)* {2}\[y\/n, Enter = no\] /);
+  } finally {
+    Object.assign(out, was);
   }
 });

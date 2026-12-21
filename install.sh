@@ -68,7 +68,41 @@ colors() {
   fi
 }
 
+# COLS: the columns the terminal shows; 0 where output is none (a log keeps whole lines).
+columns() {
+  COLS=0
+  if [ -t 1 ]; then COLS=$( (stty size </dev/tty) 2>/dev/null | cut -d' ' -f2) || COLS=0; fi
+  case "$COLS" in '' | *[!0-9]*) COLS=0 ;; esac
+}
+# fold <indent> <text>: the text wrapped to the terminal at its words, each further line <indent> columns in, as
+# the first one is printed. A word longer than a line (an address, a path) goes out whole, and a command to type
+# stays on one line: its spaces are \001 while the lines are laid out. Bytes that go on a letter take no column.
+fold() {
+  if [ "$COLS" -eq 0 ]; then
+    printf '%s' "$2" | tr '\001' ' '
+    return 0
+  fi
+  printf '%s\n' "$2" | LC_ALL=C awk -v indent="$1" -v room="$((COLS - 1 - $1))" '
+    BEGIN { if (indent > 0) margin = sprintf("%" indent "s", "") }
+    function width(s) { gsub(/[\200-\277]/, "", s); return length(s) }
+    {
+      gsub(/mode-code install/, "mode-code\001install")
+      gsub(/mode-code uninstall/, "mode-code\001uninstall")
+      gsub(/export PATH/, "export\001PATH")
+      n = split($0, word, / +/)
+      line = word[1]
+      for (i = 2; i <= n; i++) {
+        if (width(line " " word[i]) <= room) { line = line " " word[i]; continue }
+        print line
+        printf "%s", margin
+        line = word[i]
+      }
+      print line
+    }' | tr '\001' ' '
+}
+# say: a line as it is (a command to copy, a file's line); tell: a sentence, wrapped to the terminal.
 say() { printf '%s\n' "$*"; }
+tell() { printf '%s\n' "$(fold 0 "$*")"; }
 # busy <text>: what is under way, on a line the next ok writes over in a terminal; a log gets it as a line.
 busy() {
   if [ -t 1 ]; then
@@ -86,19 +120,19 @@ unbusy() {
 }
 ok() {
   unbusy
-  printf '  %s✓%s %s\n' "$G" "$N" "$*"
+  printf '  %s✓%s %s\n' "$G" "$N" "$(fold 4 "$*")"
 }
 note() {
   unbusy keep
-  printf '  %s%s%s\n' "$D" "$*" "$N"
+  printf '  %s%s%s\n' "$D" "$(fold 2 "$*")" "$N"
 }
 warn() {
   unbusy keep
-  printf '  %s!%s %s\n' "$Y" "$N" "$*" >&2
+  printf '  %s!%s %s\n' "$Y" "$N" "$(fold 4 "$*")" >&2
 }
 die() {
   unbusy keep
-  printf '%s✗ %s%s\n' "$R" "$*" "$N" >&2
+  printf '%s✗ %s%s\n' "$R" "$(fold 2 "$*")" "$N" >&2
   exit 1
 }
 
@@ -108,8 +142,10 @@ die() {
 ask_no() {
   [ "$CLAUDE" = 1 ] && return 0
   [ "$TTY" = 1 ] || return 1
+  hint=$(t '[y/n, Enter = no]' '[e/h, Enter = hayır]')
+  question=$(fold 2 "$1 $(printf '%s' "$hint" | tr ' ' '\001')")
   while :; do
-    printf '%s %s%s%s ' "$1" "$D" "$(t '[y/n, Enter = no]' '[e/h, Enter = hayır]')" "$N"
+    printf '  %s%s%s%s ' "${question%"$hint"}" "$D" "$hint" "$N"
     read -r answer </dev/tty || return 1
     case "$answer" in
       '' | n | N | no | No | NO | h | H | hayir | Hayir | HAYIR | hayır | Hayır) return 1 ;;
@@ -118,18 +154,27 @@ ask_no() {
   done
 }
 
+# option <option> <what it does>: a row of the usage; in a narrow terminal what it does goes under its name.
+option() {
+  if [ "$COLS" -gt 0 ] && [ "$COLS" -lt 50 ]; then
+    printf '  %s\n      %s\n' "$1" "$(fold 6 "$2")"
+  else
+    printf '  %-20s%s\n' "$1" "$(fold 22 "$2")"
+  fi
+}
+
 usage() {
-  say "$NAME installer for macOS and Linux: https://github.com/$REPO#install"
+  tell "$NAME installer for macOS and Linux: https://github.com/$REPO#install"
   say
   say "  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sh -s -- [options]"
   say
-  say "  --yes               answer yes to every question (for scripts: nothing is asked)"
-  say "  --install-claude    install Claude Code too when it is missing (Anthropic's installer; --yes alone does not)"
-  say "  --version <v>       install that version instead of the newest"
-  say "  --no-modify-path    leave your shell's startup files alone"
-  say "  --no-setup          install the program only; run \`$APP install\` yourself later"
+  option --yes "answer yes to every question (for scripts: nothing is asked)"
+  option --install-claude "install Claude Code too when it is missing (Anthropic's installer; --yes alone does not)"
+  option "--version <v>" "install that version instead of the newest"
+  option --no-modify-path "leave your shell's startup files alone"
+  option --no-setup "install the program only; run \`$APP install\` yourself later"
   say
-  say "Run it again to update; \`$APP uninstall\` removes everything it installed."
+  tell "Run it again to update; \`$APP uninstall\` removes everything it installed."
 }
 
 # ── tools ──
@@ -190,7 +235,7 @@ platform() {
     Linux) OS=linux ;;
     Darwin) OS=darwin ;;
     MINGW* | MSYS* | CYGWIN*)
-      say "$(t 'On Windows, run this in PowerShell instead:' "Windows'ta bunun yerine PowerShell'de şunu çalıştır:")"
+      tell "$(t 'On Windows, run this in PowerShell instead:' "Windows'ta bunun yerine PowerShell'de şunu çalıştır:")"
       say "  irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex"
       exit 1
       ;;
@@ -413,9 +458,9 @@ claude_version() {
 
 install_claude() {
   say
-  say "  $(t "$NAME works inside Claude Code; Claude Code was not found on this computer." "$NAME, Claude Code'un içinde çalışır; bu bilgisayarda Claude Code bulunamadı.")"
+  say "  $(fold 2 "$(t "$NAME works inside Claude Code; Claude Code was not found on this computer." "$NAME, Claude Code'un içinde çalışır; bu bilgisayarda Claude Code bulunamadı.")")"
   say
-  if ! ask_no "  $(t "Install Claude Code now with Anthropic's official installer?" "Claude Code, Anthropic'in resmî kurulumuyla şimdi kurulsun mu?")"; then
+  if ! ask_no "$(t "Install Claude Code now with Anthropic's official installer?" "Claude Code, Anthropic'in resmî kurulumuyla şimdi kurulsun mu?")"; then
     return 1
   fi
   say
@@ -448,7 +493,7 @@ setup() {
     ok "$(t "Claude Code${v:+ $v} found" "Claude Code${v:+ $v} bulundu")"
   elif ! install_claude; then
     NEXT="$APP install"
-    say "$(t "Install Claude Code (https://code.claude.com/docs/en/setup), then run: $APP install" "Claude Code'u kur (https://code.claude.com/docs/en/setup), sonra şunu çalıştır: $APP install")"
+    tell "$(t "Install Claude Code (https://code.claude.com/docs/en/setup), then run: $APP install" "Claude Code'u kur (https://code.claude.com/docs/en/setup), sonra şunu çalıştır: $APP install")"
     [ "$TTY" = 1 ] && return 0
     return 1
   fi
@@ -460,13 +505,14 @@ setup() {
     MODE_CODE_INSTALLER=1 "$NODE" "$CLI" install </dev/tty || return 1
   else
     NEXT="$APP install"
-    say "$(t "Nobody is at a terminal to confirm the changes to Claude Code: run $APP install in one (or pass --yes)." "Claude Code'daki değişiklikleri onaylayacak bir terminal yok: $APP install komutunu bir terminalde çalıştır (ya da --yes ver).")"
+    tell "$(t "Nobody is at a terminal to confirm the changes to Claude Code: run $APP install in one (or pass --yes)." "Claude Code'daki değişiklikleri onaylayacak bir terminal yok: $APP install komutunu bir terminalde çalıştır (ya da --yes ver).")"
   fi
 }
 
 main() {
   UI=$(ui_lang)
   colors
+  columns
   YES=0 CLAUDE=0 VERSION="" MODIFY_PATH=1 SETUP=1 NEW_SHELL=0 STAGE=""
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -532,19 +578,19 @@ main() {
   setup || status=$?
   say
   if [ "$status" -ne 0 ]; then
-    say "${R}$(t "The program is installed, but connecting it to Claude Code did not finish. Run $APP install to try again." "Program kuruldu ama Claude Code'a bağlanması tamamlanmadı. Yeniden denemek için $APP install çalıştır.")$N"
+    say "${R}$(fold 0 "$(t "The program is installed, but connecting it to Claude Code did not finish. Run $APP install to try again." "Program kuruldu ama Claude Code'a bağlanması tamamlanmadı. Yeniden denemek için $APP install çalıştır.")")$N"
     if [ "$NEW_SHELL" = 1 ]; then
-      say "${D}$(t "Open a new terminal to use the $APP command (or run: export PATH=\"$BIN_DIR:\$PATH\")." "$APP komutunu kullanmak için yeni bir terminal aç (ya da şunu çalıştır: export PATH=\"$BIN_DIR:\$PATH\").")$N"
+      say "${D}$(fold 0 "$(t "Open a new terminal to use the $APP command (or run: export PATH=\"$BIN_DIR:\$PATH\")." "$APP komutunu kullanmak için yeni bir terminal aç (ya da şunu çalıştır: export PATH=\"$BIN_DIR:\$PATH\").")")$N"
     fi
     exit "$status"
   fi
   # Connected to Claude Code, the program has said it is ready and what comes next.
   if [ -n "$NEXT" ]; then
-    say "${B}$(t "$NAME $PKG_VERSION is installed. Next: $NEXT" "$NAME $PKG_VERSION kuruldu. Sıradaki: $NEXT")$N"
+    say "${B}$(fold 0 "$(t "$NAME $PKG_VERSION is installed. Next: $NEXT" "$NAME $PKG_VERSION kuruldu. Sıradaki: $NEXT")")$N"
   fi
   # This terminal reaches the command only when its PATH already held the folder; else a new one does.
   if [ "$NEW_SHELL" = 1 ]; then
-    say "  ${D}$(t "Open a new terminal to use the $APP command (or run: export PATH=\"$BIN_DIR:\$PATH\")." "$APP komutunu kullanmak için yeni bir terminal aç (ya da şunu çalıştır: export PATH=\"$BIN_DIR:\$PATH\").")$N"
+    say "  ${D}$(fold 2 "$(t "Open a new terminal to use the $APP command (or run: export PATH=\"$BIN_DIR:\$PATH\")." "$APP komutunu kullanmak için yeni bir terminal aç (ya da şunu çalıştır: export PATH=\"$BIN_DIR:\$PATH\").")")$N"
   fi
 }
 

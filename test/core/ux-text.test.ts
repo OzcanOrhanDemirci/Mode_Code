@@ -14,6 +14,9 @@ test('a word wider than the line is cut across lines; paragraphs stay apart; a w
   assert.deepEqual(wrapText('one\n\ntwo', 10), ['one', '', 'two']);
   assert.deepEqual(wrapText('  spaced   out  ', 40), ['spaced out']);
   assert.deepEqual(wrapText('ab', 0), ['a', 'b']);
+  // A colour code is never cut, though its parts, measured alone, seem to take columns.
+  const plain = (s: string) => s.replace(/\u001B\[[\d;]*m/g, '').length;
+  assert.deepEqual(wrapText('\u001B[31mabcdef\u001B[39m', 3, plain), ['\u001B[31mabc', 'def\u001B[39m']);
   // Two columns for each character: a measure decides, not the length.
   assert.deepEqual(
     wrapText('ab cd', 4, (s) => [...s].length * 2),

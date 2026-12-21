@@ -126,13 +126,22 @@ test("the summary: every choice under its step's name, in words, aligned; what t
 test('the summary of the simple view says where the memory is set up later; a narrow terminal gets narrower rules', () => {
   const lines = installSummary({ view: 'simple', update: { check: false }, packs: { autoUse: false, items: {} } }, { ...opts('en', false), columns: 40 });
   assert.ok(lines.includes('─'.repeat(39)));
-  const text = lines.join('\n');
+  // Each value goes under its name there.
+  assert.match(lines.join('\n'), /\n {4}Updates\n {6}Do not tell me; mode-code update\n {6}looks when I run it\n {4}Tool packs\n {6}Only I turn them on\n/);
+  const text = installSummary({ view: 'simple', update: { check: false }, packs: { autoUse: false, items: {} } }, opts('en', false)).join('\n');
   assert.match(text, /Memory {12}Not asked in the simple view; later: mode-code memory setup/);
   assert.match(text, /Updates {11}Do not tell me; mode-code update looks when I run it/);
   assert.match(text, /Tool packs {8}Only I turn them on/);
   assert.match(text, /Answer summary {4}Show: Mode_Code adds it/, 'the default where it was not asked');
   // Asked and answered "-": no folder, said so.
   assert.match(installSummary({ view: 'recommended' }, opts('en', true)).join('\n'), /Memory {12}No folder protected/);
+});
+
+test('the summary at 58 columns: a value runs on in its own column, and a path too long for it goes whole under its name', () => {
+  const memory = { ...cloneDefaults().memory, dirs: ['/home/ada/.claude/projects/-home-ada/memory'] };
+  const text = installSummary({ view: 'recommended', update: { check: false }, memory }, { ...opts('tr', true), columns: 58 }).join('\n');
+  assert.match(text, /\n {4}Güncellemeler {7}Haber verme; mode-code update\n {24}çalıştırınca bakar\n/);
+  assert.match(text, /\n {4}Hafıza\n {6}~\/\.claude\/projects\/-home-ada\/memory, korunur\n/);
 });
 
 const steps: PlanStep[] = [
