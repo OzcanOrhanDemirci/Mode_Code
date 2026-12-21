@@ -21,6 +21,8 @@
 
 Claude Code'un izin kuralları komutun metniyle eşleşir: `Bash(git push --force*)`, `git -C . push --force` ile eşleşmez. Mode_Code her kabuk komutunu (bash, PowerShell, cmd) ve dosya yazmayı kabuğun ve git'in okuyacağı gibi okur, çalışmadan önce 54 kurala göre karara bağlar ve geri alınabilir bir adımın götüreceğini önce saklar. Claude her izin modunda, bypass da dahil, başında kimse olmadan çalışabilir ve yine de geri alamayacağın adımlardan önce durdurulur. Claude Code'un kendi ayarlarına hiç dokunulmaz: Mode_Code onun yerine Claude Code'un soracağı soruları cevaplar.
 
+Claude Code kullanan ve onu dosyalarını, depolarını ya da kotasını riske atmadan çalışmaya bırakmak isteyenler içindir. Mode_Code'u İzmir'de yazılım geliştiren ve yapay zekâ eğitmenliği yapan [Özcan Orhan Demirci](https://github.com/OzcanOrhanDemirci) geliştiriyor. Ücretsizdir, Apache-2.0 lisanslı açık kaynaktır ve Anthropic'ten bağımsız bir projedir.
+
 <p align="center">
   <img src="docs/images/control-center-tr.svg" width="872" alt="Programın kendi çizdiği Mode_Code kontrol merkezi: ilk ekranda Mo, Şimdi sayfası, modlar ve çalışma biçimleri, emniyet kemeri kuralları, kemerde sınanan bir komut, durduğu yerde açıklanan bir ayar ve kota">
 </p>
@@ -103,7 +105,7 @@ Sonra yeni bir Claude Code oturumu başlat (`claude`). İstem satırının üst�
 | seçenek vermek                  | `curl -fsSL <adres> \| sh -s -- <seçenekler>` | `& ([scriptblock]::Create((irm <adres>))) <seçenekler>` |
 | her soruya evet (betikler için) | `--yes`                                       | `-Yes`                                                  |
 | eksikse Claude Code'u da kurmak | `--install-claude`                            | `-InstallClaude`                                        |
-| belirli bir sürümü kurmak       | `--version 1.3.2`                             | `-Version 1.3.2`                                        |
+| belirli bir sürümü kurmak       | `--version 1.3.3`                             | `-Version 1.3.3`                                        |
 | PATH'e dokunmamak               | `--no-modify-path`                            | `-NoModifyPath`                                         |
 | yalnız programı kurmak          | `--no-setup`                                  | `-NoSetup`                                              |
 
@@ -369,6 +371,8 @@ Sıradakiler:
 - **Daha çok kural şablonu**: Python ve Go'dan Docker Compose'a yaygın yığınlar.
 - **Daha çok dil**: arayüz için İngilizce ve Türkçenin yanına.
 - Tek satırlık kurulumda **musl Linux** (Alpine).
+
+1.3.3'te tamamlananlar: Claude Code 2.1.354 ile Mode_Code; ultracode kendi başına bir anahtar olarak izleniyor, en yeni modellerin fiyatı biliniyor, mesajlar yalnız gerçekten olanı söylüyor.
 
 1.3.2'de tamamlananlar: Claude Code 2.1.332 ile Mode_Code; emniyet kemeri bir beceri ya da eğik çizgi komutu açılırken çalışan komutları da denetliyor.
 

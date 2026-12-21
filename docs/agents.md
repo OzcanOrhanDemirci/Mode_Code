@@ -44,7 +44,7 @@ What code cannot do is make Claude start an agent. When you set the mode, Claude
 
 ## Ultracode and workflows
 
-Claude Code's workflows (the Workflow tool, ultracode) run their own agents, and Mode_Code never counts or refuses those. While ultracode is on (`/effort ultracode`, Claude Code's setting, or the word in your message) the mode stands aside and the strip says so; when it is off again in the same session, your setting is back.
+Claude Code's workflows (the Workflow tool, ultracode) run their own agents, and Mode_Code never counts or refuses those. While ultracode is on (`/effort ultracode`, Claude Code's setting, or the word in your message) the mode stands aside and the strip says so; when it is off again in the same session, your setting is back. Changing only the effort level leaves ultracode on, as Claude Code does; `/effort ultracode off` or the switch in `/effort`'s window ends it.
 
 ## Stopping
 
