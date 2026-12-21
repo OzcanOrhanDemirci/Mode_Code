@@ -80,7 +80,7 @@ param(
   }
 
   # The columns the window shows; 0 where output is no window (a log keeps whole lines).
-  function Get-Columns {
+  function Get-ScreenWidth {
     if ([Console]::IsOutputRedirected) { return 0 }
     try { return [Console]::WindowWidth } catch { return 0 }
   }
@@ -88,7 +88,7 @@ param(
   # (after an indent, a mark or an option's name). A word longer than a line (an address, a path) goes out whole, and
   # a command to type stays on one line: its space is a null while the lines are laid out.
   function Format-Text([string]$text) {
-    $cols = Get-Columns
+    $cols = Get-ScreenWidth
     $text = $text -replace "$App (install|uninstall)", "$App`0`$1"
     if ($cols -gt 0 -and $text.Length -ge $cols) {
       $lead = [regex]::Match($text, '^ *(?:[!\u2713\u2717] |-\w+(?: <v>)? {2,})?').Value
