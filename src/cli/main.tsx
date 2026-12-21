@@ -162,6 +162,12 @@ async function main(argv: string[]): Promise<number> {
   }
 }
 
+// `mode-code status | head`: the reader has what it wanted and closed the pipe. That is an end, not a failure.
+process.stdout.on('error', (err: NodeJS.ErrnoException) => {
+  if (err.code === 'EPIPE') process.exit(0);
+  throw err;
+});
+
 main(process.argv.slice(2)).then(
   (code) => {
     process.exitCode = code;
