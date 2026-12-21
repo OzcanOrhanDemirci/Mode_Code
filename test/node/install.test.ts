@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { cloneDefaults } from '../../src/core/config.js';
 import { layout } from '../../src/core/layout.js';
-import { applyInstall, hookGroups, isOurHook, planInstall, withOurHooks, withoutOurHooks, withoutOurRecords } from '../../src/node/install.js';
+import { applyInstall, hookGroups, isOurHook, planInstall, stableNodePath, withOurHooks, withoutOurHooks, withoutOurRecords } from '../../src/node/install.js';
 import { built, cli, world } from '../helpers/proc.js';
 
 test("the plugin's records leave with it, and the two plugin keys when nothing else is in them", () => {
@@ -206,4 +206,26 @@ test('the doctor notices the missing skill check after a Claude Code upgrade, an
   } finally {
     w.done();
   }
+});
+
+test("the hooks' Node.js: a shell's own link is resolved; Homebrew's link is kept, as its versioned folder goes with the next upgrade", () => {
+  const links: Record<string, string> = {
+    '/run/fnm_multishells/1/bin/node': '/home/ada/.fnm/v24.1.0/bin/node',
+    '/opt/homebrew/bin/node': '/opt/homebrew/Cellar/node@24/24.24.0/bin/node',
+    '/opt/homebrew/opt/node@24/bin/node': '/opt/homebrew/Cellar/node@24/24.24.0/bin/node',
+    '/usr/local/opt/node/bin/node': '/usr/local/Cellar/node/25.1.0/bin/node',
+    '/usr/local/Cellar/node/24.9.0/bin/node': '/usr/local/Cellar/node/24.9.0/bin/node',
+    '/x/Cellar/node/1.0.0/bin/node': '/x/Cellar/node/1.0.0/bin/node',
+  };
+  const real = (p: string) => {
+    const at = links[p];
+    if (!at) throw new Error(`ENOENT ${p}`);
+    return at;
+  };
+  assert.equal(stableNodePath('/run/fnm_multishells/1/bin/node', real), '/home/ada/.fnm/v24.1.0/bin/node');
+  assert.equal(stableNodePath('/opt/homebrew/bin/node', real), '/opt/homebrew/opt/node@24/bin/node');
+  // The link leads to another version than the one running, or there is none: the file that runs now is kept.
+  assert.equal(stableNodePath('/usr/local/Cellar/node/24.9.0/bin/node', real), '/usr/local/Cellar/node/24.9.0/bin/node');
+  assert.equal(stableNodePath('/x/Cellar/node/1.0.0/bin/node', real), '/x/Cellar/node/1.0.0/bin/node');
+  assert.equal(stableNodePath('/gone/node', real), '/gone/node');
 });

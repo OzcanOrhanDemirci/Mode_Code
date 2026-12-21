@@ -214,8 +214,11 @@ find_node() {
   if has node; then
     v=$(node -p 'process.versions.node' 2>/dev/null) || v=""
     if [ -n "$v" ] && version_ge "$v" "$NODE_MIN"; then
-      # Version managers hand out per-shell links that disappear; the hooks need the installation itself.
-      NODE=$(node -p 'require("fs").realpathSync(process.execPath)')
+      # Version managers hand out per-shell links that disappear; the hooks need the installation itself. Homebrew's
+      # installation is a folder the next upgrade removes, so there it is Homebrew's own link (opt/<formula>).
+      NODE=$(node -p 'const fs = require("fs"); const at = fs.realpathSync(process.execPath);
+        const keg = /^(.+)\/Cellar\/([^/]+)\/[^/]+\/bin\/node$/.exec(at); const link = keg && keg[1] + "/opt/" + keg[2] + "/bin/node";
+        let same = false; try { same = !!link && fs.realpathSync(link) === at; } catch {} same ? link : at')
       NODE_VERSION="$v"
       return 0
     fi

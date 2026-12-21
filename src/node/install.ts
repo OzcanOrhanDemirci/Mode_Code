@@ -114,13 +114,27 @@ export function distDir(): string {
 
 /**
  * The Node.js the hooks will run, by a path that outlives this shell: version managers hand out per-shell
- * links (fnm's "multishells") that disappear, so the link is resolved to the installation it points at.
+ * links (fnm's "multishells") that disappear, so the link is resolved to the installation it points at. Homebrew
+ * is the other way round: that installation is a folder with the version in its name, which the next `brew upgrade`
+ * removes, and every hook would then fail closed; its own link (opt/<formula>) goes on to the new version.
  */
-export function stableNodePath(): string {
+export function stableNodePath(execPath = process.execPath, real: (path: string) => string = realpathSync): string {
   try {
-    return realpathSync(process.execPath);
+    const node = real(execPath);
+    const keg = /^(.+)\/Cellar\/([^/]+)\/[^/]+\/bin\/node$/.exec(node);
+    const link = keg ? `${keg[1]}/opt/${keg[2]}/bin/node` : null;
+    return link && sameFile(link, node, real) ? link : node;
   } catch {
-    return process.execPath;
+    return execPath;
+  }
+}
+
+/** Whether a path exists and leads to this file. */
+function sameFile(path: string, file: string, real: (path: string) => string): boolean {
+  try {
+    return real(path) === file;
+  } catch {
+    return false;
   }
 }
 
