@@ -8,7 +8,7 @@ import { tIn } from '../core/i18n/index.js';
 import { appContext } from '../app/context.js';
 import { noProgramsFromWorkingFolder } from '../node/env.js';
 import { parseArgs, flag, nearest } from './args.js';
-import { endWithReader, setColor } from './style.js';
+import { outlastReader, setColor } from './style.js';
 import {
   cmdBelt,
   cmdConfig,
@@ -162,7 +162,7 @@ async function main(argv: string[]): Promise<number> {
   }
 }
 
-endWithReader(process.stdout);
+outlastReader(process.stdout);
 
 main(process.argv.slice(2)).then(
   (code) => {

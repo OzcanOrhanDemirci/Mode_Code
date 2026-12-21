@@ -431,7 +431,7 @@ function caseNarrow(shell) {
     // With a byte order mark: Windows PowerShell reads the test's own Turkish letters by it.
     writeFileSync(
       file,
-      `\uFEFF[Console]::OutputEncoding = [Text.Encoding]::UTF8\n$App = 'mode-code'\n$cols = 40\nfunction Get-Columns { return $script:cols }\n${format[0]}Write-Output (Format-Text "  ✓ ${said}")\n$cols = 0\nWrite-Output (Format-Text "${said}")\n`,
+      `\uFEFF[Console]::OutputEncoding = [Text.Encoding]::UTF8\n$App = 'mode-code'\n$cols = 40\nfunction Get-ScreenWidth { return $script:cols }\n${format[0]}Write-Output (Format-Text "  ✓ ${said}")\n$cols = 0\nWrite-Output (Format-Text "${said}")\n`,
     );
     r = inShell(powershellExe(shell), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { env: baseEnv() });
   }

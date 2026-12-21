@@ -22,10 +22,10 @@ Mode_Code with the newest Claude Code: ultracode is followed as the separate swi
 - What `mode-code measure` says was read again after a reset no longer counts what the conversation already held at its first call.
 - The answer summary names only what happened: a commit is no longer reported as "git commit/push" when nothing was pushed.
 - When Claude checks that you asked for a step in your own words, the answer it gets says what was checked and what still applies (project locks, other rules, outside content). Before, it said the step "goes on", and the belt could stop that same step seconds later.
-- The installer's screens fit a narrow terminal: lines break between words, and Mo is drawn whole or not at all.
+- The installer's screens fit a narrow terminal: lines break between words, and Mo is drawn whole or not at all. The same holds for what `mode-code update` and `mode-code uninstall` say.
 - `mode-code doctor` has no false warning after a first install: not about the `memory-note` skill, and not about a memory folder Claude Code has simply not made yet.
 - Claude is told at a session's start to answer in the language you write in. The plugin's own notes to it are in English, and a Turkish prompt had sometimes been answered in English.
-- A command whose output is cut short (`mode-code status | head`) ends quietly instead of printing an error.
+- A command whose output is cut short (`mode-code status | head`) goes on to its end quietly instead of printing an error.
 - In Turkish, a protected branch has one name everywhere ("korumalı dal").
 
 ### Changed

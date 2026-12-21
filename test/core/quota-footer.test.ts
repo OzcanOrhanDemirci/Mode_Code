@@ -113,6 +113,12 @@ test('the summary names a commit and a push only when they are known to have hap
     ['git push -n', pushed, true, ''],
     ['git push', 'Everything up-to-date', true, ''],
     ['git push', 'To ../fixture.git\n ! [rejected]        main -> main (fetch first)', false, ''],
+    [
+      'git commit -m x && git push',
+      "[main deadbee] x\nTo ../fixture.git\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to '../fixture.git'",
+      false,
+      'commit',
+    ],
     ['git pull && git push', fetched + '\nEverything up-to-date', true, ''],
     ['git pull && git push', fetched + '\n' + pushed, true, 'push'],
     ['git push -q', '', true, 'unshown'],

@@ -286,6 +286,6 @@ export function ultracodeTyped(u: Ultracode, args: string): Ultracode {
 
 /** What a command's answer, as the conversation keeps it, says of it; the same object when it says nothing. */
 export function ultracodeSaid(u: Ultracode, row: string): Ultracode {
-  const said = /^\s*<local-command-stdout>\s*Ultracode (on|off)\b(.*)/.exec(row);
+  const said = /^\s*<local-command-stdout>\s*(?:Set effort level to .* · )?Ultracode (on|off)\b(.*)/.exec(row);
   return said ? { ...u, command: said[1] === 'on', apart: u.apart || /\bEffort stays\b/.test(said[2]!) } : u;
 }

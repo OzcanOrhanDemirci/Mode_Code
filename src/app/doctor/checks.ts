@@ -304,7 +304,11 @@ const protectMemory: Check = (f) => {
   const missing = f.memoryDirs.filter((d) => !d.exists);
   if (missing.length) {
     // Claude Code makes its own memory folder when it first writes there: until then nothing is wrong.
-    const lost = missing.find((d) => !/\/projects\/[^/]+\/memory\/?$/.test(d.path.replace(/\\/g, '/')));
+    const own = `${f.claudeDir}/projects/`.replace(/\\/g, '/').toLowerCase();
+    const lost = missing.find((d) => {
+      const at = d.path.replace(/\\/g, '/').toLowerCase();
+      return !(at.startsWith(own) && /^[^/]+\/memory\/?$/.test(at.slice(own.length)));
+    });
     return lost
       ? result(id, 'protection', false, 'warn', m('doc.protect.memory.missing', { path: lost.path }))
       : result(id, 'protection', false, 'info', m('doc.protect.memory.notYet', { path: missing[0]!.path }));

@@ -92,6 +92,8 @@ function ignored(path: string, env: ClassifyEnv): boolean {
 const COMMIT_MADE = /^\[[^\r\n\]]+ (?:\([^)\r\n]+\) )?[0-9a-f]{4,64}\](?: |$)/m;
 /** A ref git moved on the other side: an update, a new or a deleted one. `!` (rejected) and `=` (already there) are none. */
 const REF_MOVED = /^ [ +*-] (?:[0-9a-f]+\.{2,3}[0-9a-f]+|\[[^\r\n\]]+\])\s+\S+(?: -> (\S+))?|^[ +*-]\t\S*:\S+\t/;
+/** What git prints of a push the other side or git itself refused. */
+const PUSH_FAILED = /^\s*! \[(?:remote )?(?:rejected|failure)\]|^error: failed to push/m;
 /** Git saying it had nothing to do. */
 const NOTHING_DONE = /^(?:nothing (?:added )?to commit|no changes added to commit|Everything up-to-date)/m;
 
@@ -139,7 +141,8 @@ export function shellChanges(command: string, dialect: 'bash' | 'powershell', en
         const shown = isCommit ? COMMIT_MADE.test(text) || (!preview && chained && result?.ok === true) : !preview && showsPush(text);
         if (shown && isCommit) commit = true;
         else if (shown) push = true;
-        else if (result && !preview && !NOTHING_DONE.test(text) && (result.ok || a.invocations.length > 1)) unshown = true;
+        else if (result && !preview && !NOTHING_DONE.test(text) && !(call.sub === 'push' && PUSH_FAILED.test(text)) && (result.ok || a.invocations.length > 1))
+          unshown = true;
       } else if (call.sub === 'add' || call.sub === 'stage') staging = true;
       else if (MUTATING_GIT.test(call.sub) && !gitOnlyReads(call.sub, call.args)) other = true;
       continue;

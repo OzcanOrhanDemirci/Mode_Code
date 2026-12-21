@@ -273,6 +273,8 @@ test('ultracode: beside the effort level a level leaves it on, and what /effort 
   u = ultracodeSaid(ultracodeTyped(u, ''), out('Ultracode on (this session only): dynamic workflows on every task. Effort stays high.'));
   assert.ok(ultracodeNow(u));
   assert.ok(!ultracodeNow(ultracodeTyped(u, 'ultracode off')));
+  // A level and the switch in one answer.
+  assert.ok(!ultracodeNow(ultracodeSaid(u, out('Set effort level to high (this session only) · Ultracode off'))));
   // Where it was a level among the others, another level ends it.
   assert.ok(!ultracodeNow(ultracodeTyped(ultracodeTyped(off, 'ultracode'), 'High')));
   // A row that only speaks of it, or another command's, says nothing.

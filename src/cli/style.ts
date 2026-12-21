@@ -66,10 +66,12 @@ export function table(rows: string[][], right: number[] = []): string {
     .join('\n');
 }
 
-/** `mode-code status | head`: the reader has what it wanted and closed the pipe. That is an end, not a failure. */
-export function endWithReader(out: NodeJS.EventEmitter, exit: (code: number) => void = process.exit): void {
+/**
+ * `mode-code status | head`: the reader has what it wanted and closed the pipe. That is no failure, and no reason to
+ * stop either: an uninstall whose output is cut short still finishes its steps, and answers with its own exit code.
+ */
+export function outlastReader(out: NodeJS.EventEmitter): void {
   out.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code !== 'EPIPE') throw err;
-    exit(0);
   });
 }
