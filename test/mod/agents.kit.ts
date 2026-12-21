@@ -218,6 +218,33 @@ test('above 20 the window says what decides, and the toast keeps to what was set
   expect((await person($, '20')).text).toBe('Parallel agents: free, at most 20 at once.');
 });
 
+test('ultracode as a switch beside the effort level: a level leaves it on, and what /effort says in its own window counts', async ($, on) => {
+  const w = world(on, { config: { agents: { enabled: true } } });
+  engine(on);
+  // Claude Code 2.1.354's own words; the window answers a press of Tab with no argument typed.
+  let inWindow = 'Ultracode off. Effort stays high.';
+  on('command.run', { command: 'effort' }, (_, e) => ({
+    text:
+      e.args === 'ultracode'
+        ? 'Ultracode on (this session only): dynamic workflows on every task. Effort stays xhigh.'
+        : e.args
+          ? `Set effort level to ${e.args} (this session only)`
+          : inWindow,
+  }));
+  await $.prompt.submit(typed('Hello.'));
+  await $.command.run({ command: 'effort', args: 'ultracode' } as any).catch(() => undefined);
+  const toasts = w.toasts.length;
+  await $.command.run({ command: 'effort', args: 'high' } as any).catch(() => undefined);
+  expect(w.toasts.length).toBe(toasts);
+  expect((await spawn($, 'general-purpose')).deny).toBeUndefined();
+  await $.command.run({ command: 'effort', args: '' } as any).catch(() => undefined);
+  expect(w.toasts.at(-1)).toBe('Ultracode is off: your parallel agent setting is back.');
+  expect(String((await spawn($, 'general-purpose')).deny)).toMatch(/off in this session/);
+  inWindow = 'Ultracode on (this session only): dynamic workflows on every task. Effort stays high.';
+  await $.command.run({ command: 'effort', args: '' } as any).catch(() => undefined);
+  expect((await spawn($, 'general-purpose')).deny).toBeUndefined();
+});
+
 test('workflows and ultracode: never touched; /effort ultracode stands the mode aside, another level brings it back', async ($, on) => {
   const w = world(on, { config: { agents: { enabled: true } } });
   engine(on);

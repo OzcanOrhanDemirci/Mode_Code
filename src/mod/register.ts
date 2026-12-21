@@ -358,8 +358,11 @@ interface Ctx {
    * file, and what it read again before its first change (the measure of a reset's cost).
    */
   carried: { prompt: string | null; note: string | null; read: { before: number; first: number | null; calls: number } | null } | null;
-  /** Ultracode, as the person set it with /effort (null: not this session), the settings say, or their prompt asks. */
-  ultracode: { command: boolean | null; settings: boolean; prompt: boolean };
+  /**
+   * Ultracode, as the person set it with /effort (null: not this session), the settings say, or their prompt asks.
+   * `apart`: a switch of its own beside the level, so choosing a level leaves it as it is (Claude Code says so).
+   */
+  ultracode: { command: boolean | null; settings: boolean; prompt: boolean; apart: boolean };
   /** Agents at work now that count toward a free mode's N, for the strip. */
   agentsRunning: number;
   /** Notes the session's start found for the model (a changed MCP tool), told with the person's first prompt. */
@@ -659,7 +662,7 @@ async function load($: $): Promise<Ctx> {
     lastResetAt: 0,
     resets: 0,
     carried: null,
-    ultracode: { command: null, settings: false, prompt: false },
+    ultracode: { command: null, settings: false, prompt: false, apart: false },
     agentsRunning: 0,
     startNotes: [],
     packsOn: new Set(),
@@ -4506,6 +4509,7 @@ async function readUltracodeSetting($: $, c: Ctx): Promise<void> {
   try {
     const s = await $.settings.read();
     c.ultracode.settings = s.ultracode === true || s.effortLevel === 'ultracode';
+    if (s.ultracode === true) c.ultracode.apart = true;
   } catch {
     /* unknown: the commands and the prompt still tell */
   }
@@ -5757,8 +5761,13 @@ export function register(on: On): void {
       const a = String(e.args ?? '')
         .trim()
         .toLowerCase();
-      if (/^ultracode(?:\s+on)?$/.test(a)) c.ultracode.command = true;
-      else if (/^ultracode\s+off$/.test(a) || /^(?:low|medium|high|xhigh|max|auto)$/.test(a)) c.ultracode.command = false;
+      // Claude Code's answer first: it tells the switch turned in /effort's own window too, where nothing was typed.
+      const said = /\bUltracode (on|off)\b/.exec(r.text ?? '');
+      if (said) {
+        c.ultracode.command = said[1] === 'on';
+        if (/\bEffort stays\b/.test(r.text!)) c.ultracode.apart = true;
+      } else if (/^ultracode(?:\s+on)?$/.test(a)) c.ultracode.command = true;
+      else if (/^ultracode\s+off$/.test(a) || (!c.ultracode.apart && /^(?:low|medium|high|xhigh|max|auto)$/.test(a))) c.ultracode.command = false;
       await syncUltracode($, c);
     } catch {
       /* the next prompt reads the settings again */
