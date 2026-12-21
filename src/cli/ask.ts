@@ -19,27 +19,65 @@ export function columns(): number {
   return process.stdout.isTTY && process.stdout.columns ? process.stdout.columns : 200;
 }
 
+/** What a line opens with and its further lines run on under: its indent, and a list's mark or number, coloured or not. */
+const LEAD = /^(?:\u001B\[[\d;]*m| )*(?:(?:[✓✗+•!-](?:\u001B\[[\d;]*m)*|\d{1,2}(?:\u001B\[[\d;]*m)* ) +)?/;
+
+const ADDRESS = /^(?:\u001B\[[\d;]*m)*https?:\/\/\S+$/;
+
 /**
- * A line said to the person: wrapped at word boundaries to the terminal's width, each further line indented as far as
- * the first one is (its leading spaces), so a list item's text runs on under itself.
+ * One line laid out for `cols` columns: whole where it fits, else wrapped at word boundaries, each further line
+ * starting where the first one's words do. Colour codes take no columns (textWidth), and a colour that spans a break
+ * goes on, as the terminal keeps it.
  */
-export function say(s = ''): void {
-  const width = columns();
-  const out = s.split('\n').flatMap((line) => {
-    const indent = /^ */.exec(line)![0];
-    // Colour codes take no columns (textWidth); a colour that spans a break goes on, as the terminal keeps it.
-    if (textWidth(line) <= width) return [line];
-    return wrapText(line.slice(indent.length), Math.max(20, width - indent.length - 1), textWidth).map((l) => indent + l);
-  });
-  process.stdout.write(out.join('\n') + '\n');
+export function wrapLine(line: string, cols: number): string[] {
+  if (textWidth(line) <= cols) return [line];
+  const lead = LEAD.exec(line)![0];
+  const hang = textWidth(lead);
+  const room = Math.max(20, cols - hang - 1);
+  // An address longer than the line goes out whole: cut by us, it could no longer be opened or copied.
+  const measure = (s: string) => (ADDRESS.test(s) ? Math.min(room, textWidth(s)) : textWidth(s));
+  return wrapText(line.slice(lead.length), room, measure).map((l, i) => (i ? ' '.repeat(hang) : lead) + l);
 }
 
-/** Reads one line from the person, or null when there is no terminal to ask. */
+/** Text said to the person, wrapped to the terminal's width (wrapLine). */
+export function say(s = ''): void {
+  const cols = columns();
+  process.stdout.write(
+    s
+      .split('\n')
+      .flatMap((line) => wrapLine(line, cols))
+      .join('\n') + '\n',
+  );
+}
+
+/** Lines beside a small picture, or alone where the terminal leaves them too little room: the picture is never broken. */
+export function beside(picture: readonly string[], lines: readonly string[], cols: number): string[] {
+  const left = picture[0] ? textWidth(picture[0]) + 2 : 0;
+  const drawn = left > 0 && cols - left >= 32;
+  const text = lines.flatMap((l) => wrapLine(l, drawn ? cols - left : cols));
+  if (!drawn) return text;
+  return Array.from({ length: Math.max(picture.length, text.length) }, (_, i) =>
+    `${picture[i] !== undefined ? `${picture[i]}  ` : ' '.repeat(left)}${text[i] ?? ''}`.trimEnd(),
+  );
+}
+
+// A question's hint stays in one piece where it wraps: its spaces are this while the line is laid out.
+const JOINED = '\uE000';
+const inOnePiece = (s: string) => s.replaceAll(' ', JOINED);
+
+/**
+ * Reads one line from the person, or null when there is no terminal to ask. A question wider than the terminal is
+ * wrapped as any line is; the answer is typed after its last line.
+ */
 async function line(question: string): Promise<string | null> {
   if (!process.stdin.isTTY) return null;
+  // "- = none" (what to type, and what it means) stays in one piece too.
+  const rows = wrapLine(question.trimEnd().replaceAll(' - = ', ` ${inOnePiece('- = ')}`), columns() - 2).map((l) => l.replaceAll(JOINED, ' '));
+  const last = `${rows.pop()!} `;
+  for (const l of rows) process.stdout.write(l + '\n');
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    return (await rl.question(question)).trim();
+    return (await rl.question(last)).trim();
   } finally {
     rl.close();
   }
@@ -49,7 +87,7 @@ async function line(question: string): Promise<string | null> {
 export async function confirm(lang: Lang, question: string, def: boolean): Promise<boolean> {
   const T = (k: MessageKey) => tIn(lang, k);
   for (;;) {
-    const a = await line(`${question} ${dim(T(def ? 'mcli.yes' : 'mcli.no'))} `);
+    const a = await line(`${question} ${dim(inOnePiece(T(def ? 'mcli.yes' : 'mcli.no')))} `);
     if (a === null) return false;
     if (a === '') return def;
     if (/^(?:y|yes|e|evet)$/i.test(a)) return true;

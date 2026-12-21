@@ -222,10 +222,13 @@ function world(name, opts) {
 // PowerShell writes to a pipe in the console's code page; the cases read UTF-8.
 const UTF8 = '[Console]::OutputEncoding = [Text.Encoding]::UTF8; ';
 
+const powershellExe = (shell) =>
+  shell === 'powershell' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : 'pwsh';
+
 /** Runs the installer in one shell: as a file, or (PowerShell) pasted the way `irm | iex` runs it. */
 function install(shell, w, flags = [], { pasted = false } = {}) {
   if (shell === 'sh' || shell === 'bash') return inShell(shell, [join(root, 'install.sh'), ...flags], { env: w.env, cwd: w.home });
-  const exe = shell === 'powershell' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : 'pwsh';
+  const exe = powershellExe(shell);
   const file = join(root, 'install.ps1').replace(/'/g, "''");
   const script = pasted
     ? // What `irm <address> | iex` does: the text, evaluated in the session; no options can be passed.
@@ -407,6 +410,36 @@ ${unlisted.out}`,
   }
 }
 
+/**
+ * What the installer says in a window of 40 columns: its own function that lays a line out, taken from the script and
+ * run with that width, as a test has no window. Lines end between words, run on under the first one's words, and
+ * keep a command to type in one piece.
+ */
+function caseNarrow(shell) {
+  const said = "Program kuruldu ama Claude Code'a bağlanması tamamlanmadı. Yeniden denemek için mode-code install çalıştır.";
+  const want = "✓ Program kuruldu ama Claude Code'a\n    bağlanması tamamlanmadı. Yeniden\n    denemek için mode-code install\n    çalıştır.";
+  const file = join(tmp, `${shell}-narrow.${isUnixShell(shell) ? 'sh' : 'ps1'}`);
+  let r;
+  if (isUnixShell(shell)) {
+    const fold = /^fold\(\) \{\n[\s\S]*?\n\}\n/m.exec(readFileSync(join(root, 'install.sh'), 'utf8').replace(/\r\n/g, '\n'));
+    check(fold, 'install.sh has no fold function');
+    writeFileSync(file, `COLS=40\n${fold[0]}printf '  ✓ %s\\n' "$(fold 4 "${said}")"\nCOLS=0\nfold 4 "${said}"\n`);
+    r = inShell(shell, [file]);
+  } else {
+    const format = /^ {2}function Format-Text[\s\S]*?\n {2}\}\n/m.exec(readFileSync(join(root, 'install.ps1'), 'utf8').replace(/\r\n/g, '\n'));
+    check(format, 'install.ps1 has no Format-Text function');
+    // With a byte order mark: Windows PowerShell reads the test's own Turkish letters by it.
+    writeFileSync(
+      file,
+      `\uFEFF[Console]::OutputEncoding = [Text.Encoding]::UTF8\n$App = 'mode-code'\n$cols = 40\nfunction Get-Columns { return $script:cols }\n${format[0]}Write-Output (Format-Text "  ✓ ${said}")\n$cols = 0\nWrite-Output (Format-Text "${said}")\n`,
+    );
+    r = inShell(powershellExe(shell), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { env: baseEnv() });
+  }
+  const out = r.out.replace(/\r\n/g, '\n').trimEnd();
+  check(r.code === 0 && out === `  ${want}\n${said}`, `laid out as (exit ${r.code}):\n${out}`);
+  return 'a line wrapped to 40 columns at its words; whole in a log';
+}
+
 /** A release folder as GitHub serves one: the package under both names, the two installers, SHA256SUMS of all. */
 function releaseFolder(dir, pkg, version) {
   mkdirSync(dir, { recursive: true });
@@ -541,7 +574,7 @@ function available(shell) {
   if (isWin && (shell === 'sh' || shell === 'bash')) return false;
   if (!isWin && (shell === 'powershell' || shell === 'pwsh')) return false;
   const probe = shell === 'powershell' || shell === 'pwsh' ? ['-NoProfile', '-Command', 'exit 0'] : ['-c', 'exit 0'];
-  const exe = shell === 'powershell' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : shell;
+  const exe = isWin ? powershellExe(shell) : shell;
   return inShell(exe, probe, { env: baseEnv() }).code === 0;
 }
 
@@ -560,6 +593,7 @@ try {
       ['options', () => caseNoSetupAndRefusals(shell, pkg, mirror)],
       ['release', () => caseRelease(shell, pkg, mirror, version)],
       ['update', () => caseUpdate(shell, pkg, mirror, version)],
+      ['narrow', () => caseNarrow(shell)],
     ]) {
       const started = Date.now();
       try {
