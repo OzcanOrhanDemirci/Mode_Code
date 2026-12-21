@@ -434,6 +434,9 @@ describe('catalog and configuration', () => {
   test("the decision text is in the person's language and says not to work around it", async () => {
     const d = await evaluateToolCall('Bash', { command: 'rm -rf ~' }, win({ lang: 'tr' }));
     const text = decisionText(d, { lang: 'tr' });
+    // Claude Code 2.1.354 shows the person a refusal's first line alone: the reason is on it, once.
+    assert.ok(text.split('\n')[0]!.includes(d.findings[0]!.reason));
+    assert.equal(text.split(d.findings[0]!.reason).length, 2);
     assert.match(text, /Emniyet kemeri engelledi/);
     assert.match(text, /dolanmaya çalışma/);
     assert.match(text, /\[fs\.delete-critical\]/);

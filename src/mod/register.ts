@@ -65,7 +65,7 @@ import { levelOf, RULE_IDS } from '../core/belt/rules.js';
 import { promisedIn } from '../core/manual.js';
 import type { RuleId } from '../core/belt/types.js';
 import { claudeHost } from './kit-host.js';
-import { decide, evaluateToolCall, decisionText, mergeDecisions } from '../core/belt/evaluate.js';
+import { decide, evaluateToolCall, decisionText, headed, mergeDecisions } from '../core/belt/evaluate.js';
 import { taintedAct, taintMatters, taintSource, withoutInvisible } from '../core/taint.js';
 import { githubHostsPath, githubUserIn } from '../core/belt/gh-repo.js';
 import {
@@ -2048,8 +2048,9 @@ async function onToolCall($: $, e: In<'tool.call'>, next: Nx<'tool.call'>): Out<
     const answer = await askPerson($, c, tool, d);
     await logEvent($, c, { kind: 'belt', tool, verdict: 'ask', answer, rules, reasons: d.findings.map((f) => maskSecrets(f.reason)) });
     if (answer !== 'allow') {
-      const reasons = d.findings.filter((f) => f.verdict === 'ask').map((f) => `• ${f.reason} [${f.rule}]`);
-      return { deny: [tIn(c.lang, answer === 'none' ? 'belt.head.noOne' : 'belt.head.declined'), ...reasons, tIn(c.lang, 'belt.tail.deny')].join('\n') };
+      const head = tIn(c.lang, answer === 'none' ? 'belt.head.noOne' : 'belt.head.declined');
+      const asked = d.findings.filter((f) => f.verdict === 'ask');
+      return { deny: [...headed(head, asked), tIn(c.lang, 'belt.tail.deny')].join('\n') };
     }
     if (typeof tool_use_id === 'string') {
       c.state = addApproval(c.state, { toolUseId: tool_use_id, at: await $.clock.now(), rules });
