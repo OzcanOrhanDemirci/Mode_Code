@@ -65,3 +65,11 @@ export function table(rows: string[][], right: number[] = []): string {
     )
     .join('\n');
 }
+
+/** `mode-code status | head`: the reader has what it wanted and closed the pipe. That is an end, not a failure. */
+export function endWithReader(out: NodeJS.EventEmitter, exit: (code: number) => void = process.exit): void {
+  out.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code !== 'EPIPE') throw err;
+    exit(0);
+  });
+}

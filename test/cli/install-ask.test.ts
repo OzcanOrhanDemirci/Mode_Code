@@ -127,7 +127,10 @@ test('the summary of the simple view says where the memory is set up later; a na
   const lines = installSummary({ view: 'simple', update: { check: false }, packs: { autoUse: false, items: {} } }, { ...opts('en', false), columns: 40 });
   assert.ok(lines.includes('─'.repeat(39)));
   // Each value goes under its name there.
-  assert.match(lines.join('\n'), /\n {4}Updates\n {6}Do not tell me; mode-code update\n {6}looks when I run it\n {4}Tool packs\n {6}Only I turn them on\n/);
+  assert.match(
+    lines.join('\n'),
+    /\n {4}Updates\n {6}Do not tell me;\s+mode-code\s+update\s+looks\s+when\s+I\s+run\s+it\n {4}Tool packs\n {6}Only I turn them on\n/,
+  );
   const text = installSummary({ view: 'simple', update: { check: false }, packs: { autoUse: false, items: {} } }, opts('en', false)).join('\n');
   assert.match(text, /Memory {12}Not asked in the simple view; later: mode-code memory setup/);
   assert.match(text, /Updates {11}Do not tell me; mode-code update looks when I run it/);
@@ -140,7 +143,8 @@ test('the summary of the simple view says where the memory is set up later; a na
 test('the summary at 58 columns: a value runs on in its own column, and a path too long for it goes whole under its name', () => {
   const memory = { ...cloneDefaults().memory, dirs: ['/home/ada/.claude/projects/-home-ada/memory'] };
   const text = installSummary({ view: 'recommended', update: { check: false }, memory }, { ...opts('tr', true), columns: 58 }).join('\n');
-  assert.match(text, /\n {4}Güncellemeler {7}Haber verme; mode-code update\n {24}çalıştırınca bakar\n/);
+  assert.match(text, /\n {4}Güncellemeler {7}Haber verme;\s+mode-code\s+update\s+çalıştırınca\s+bakar\n/);
+  assert.match(text, /\n {24}\S[^\n]*bakar\n/, 'the value runs on in its own column');
   assert.match(text, /\n {4}Hafıza\n {6}~\/\.claude\/projects\/-home-ada\/memory, korunur\n/);
 });
 

@@ -8,7 +8,7 @@ import { tIn } from '../core/i18n/index.js';
 import { appContext } from '../app/context.js';
 import { noProgramsFromWorkingFolder } from '../node/env.js';
 import { parseArgs, flag, nearest } from './args.js';
-import { setColor } from './style.js';
+import { endWithReader, setColor } from './style.js';
 import {
   cmdBelt,
   cmdConfig,
@@ -162,11 +162,7 @@ async function main(argv: string[]): Promise<number> {
   }
 }
 
-// `mode-code status | head`: the reader has what it wanted and closed the pipe. That is an end, not a failure.
-process.stdout.on('error', (err: NodeJS.ErrnoException) => {
-  if (err.code === 'EPIPE') process.exit(0);
-  throw err;
-});
+endWithReader(process.stdout);
 
 main(process.argv.slice(2)).then(
   (code) => {

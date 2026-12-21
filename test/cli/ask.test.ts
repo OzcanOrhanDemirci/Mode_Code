@@ -68,12 +68,13 @@ test("a list item's further lines start where its words do, whatever its mark an
 
 test('a picture stands whole beside its lines, or is left out where they would have too little room', () => {
   const mo = ['  ▀▀▀▀▀▀  ', ' ▀ ▀▀▀▀ ▀ '];
-  const lines = ['Mode_Code is ready.', '  Start a new session: the mode strip shows above the prompt.', '  For the control center: mode-code'];
+  // No name of the product in them: the rename rehearsal changes its length, and with it where a line breaks.
+  const lines = ['All of it is ready.', '  Start a new session: the mode strip shows above the prompt.', '  For the control center: open it'];
   const wide = beside(mo, lines, 100);
   assert.deepEqual(wide, [`${mo[0]}  ${lines[0]}`, `${mo[1]}  ${lines[1]}`, `${' '.repeat(12)}${lines[2]}`]);
   const narrow = beside(mo, lines, 50);
   assert.deepEqual(narrow, [
-    `${mo[0]}  Mode_Code is ready.`,
+    `${mo[0]}  All of it is ready.`,
     `${mo[1]}    Start a new session: the mode strip`,
     `${' '.repeat(14)}shows above the prompt.`,
     `${' '.repeat(12)}${lines[2]}`,
