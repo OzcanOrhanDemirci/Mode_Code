@@ -5,7 +5,7 @@
  * `type`, `message.role`, `message.content` blocks, `timestamp` and `isMeta`.
  */
 import type { ToolUse } from './footer.js';
-import { isFileTool } from './belt/tools.js';
+import { isFileTool, shellOf } from './belt/tools.js';
 
 type Row = Record<string, unknown>;
 
@@ -79,15 +79,15 @@ export function currentTurn(lines: readonly string[]): TurnInfo {
   }
   // Calls that did not run change nothing: a refused call (its error names the safety belt) and a file
   // tool that failed. A failed shell command still counts, because it may have changed things first.
-  const didNotRun = new Set<string>();
+  const results = new Map<string, { ok: boolean; text: string }>();
   for (let i = start + 1; i < rows.length; i++) {
     const r = rows[i];
     if (!r || r.type !== 'user') continue;
     const c = content(r);
     if (!Array.isArray(c)) continue;
     for (const b of c as Row[]) {
-      if (b?.type !== 'tool_result' || b.is_error !== true || typeof b.tool_use_id !== 'string') continue;
-      didNotRun.add(b.tool_use_id + (resultText(b).includes('🛡') ? '\u0000refused' : '\u0000failed'));
+      if (b?.type !== 'tool_result' || typeof b.tool_use_id !== 'string') continue;
+      results.set(b.tool_use_id, { ok: b.is_error !== true, text: resultText(b) });
     }
   }
   const uses: ToolUse[] = [];
@@ -102,9 +102,13 @@ export function currentTurn(lines: readonly string[]): TurnInfo {
       const id = typeof b.id === 'string' ? b.id : `${i}:${uses.length}`;
       if (seen.has(id)) continue;
       seen.add(id);
-      if (didNotRun.has(id + '\u0000refused')) continue;
-      if (didNotRun.has(id + '\u0000failed') && isFileTool(b.name)) continue;
-      uses.push({ name: b.name, input: (typeof b.input === 'object' && b.input !== null ? b.input : {}) as Record<string, unknown> });
+      const result = results.get(id);
+      if (result && !result.ok && (result.text.includes('🛡') || isFileTool(b.name))) continue;
+      uses.push({
+        name: b.name,
+        input: (typeof b.input === 'object' && b.input !== null ? b.input : {}) as Record<string, unknown>,
+        ...(result && shellOf(b.name) ? { shellResult: result } : {}),
+      });
     }
   }
   const ts = start >= 0 ? rows[start]?.timestamp : undefined;

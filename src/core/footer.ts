@@ -8,7 +8,7 @@
  * by the interface does not reach every surface (a phone following the session, a transcript export).
  */
 import { analyzeCommand } from './shell/analyze.js';
-import { parseGit } from './belt/git.js';
+import { parseGit, planPush } from './belt/git.js';
 import { gitOnlyReads } from './shell/effects.js';
 import { isFileTool, shellOf } from './belt/tools.js';
 import { actsOutside } from './belt/tool-words.js';
@@ -18,13 +18,16 @@ import { tIn, type Lang } from './i18n/index.js';
 export interface ToolUse {
   name: string;
   input: Readonly<Record<string, unknown>>;
+  /** For a shell command that ended: whether it succeeded, and what it printed. */
+  shellResult?: { ok: boolean; text: string };
 }
 
 export interface TurnActs {
   files: number;
   memoryFiles: number;
   settings: number;
-  git: number;
+  commits: number;
+  pushes: number;
   shell: number;
   external: number;
 }
@@ -85,18 +88,59 @@ function ignored(path: string, env: ClassifyEnv): boolean {
   return env.ignore.some((d) => isUnder(p, resolvePath(d, env), env.platform));
 }
 
-/** What a shell command changes outside ignored folders: a commit or a push, staging for one (`git add`), anything else. */
-export function shellChanges(command: string, dialect: 'bash' | 'powershell', env: ClassifyEnv): { git: boolean; staging: boolean; other: boolean } {
+/** The line git prints for a commit it made: `[main 12231ed] subject`. */
+const COMMIT_MADE = /^\[[^\r\n\]]+ (?:\([^)\r\n]+\) )?[0-9a-f]{4,64}\](?: |$)/m;
+/** A ref git moved on the other side: an update, a new or a deleted one. `!` (rejected) and `=` (already there) are none. */
+const REF_MOVED = /^ [ +*-] (?:[0-9a-f]+\.{2,3}[0-9a-f]+|\[[^\r\n\]]+\])\s+\S+(?: -> (\S+))?|^[ +*-]\t\S*:\S+\t/;
+/** Git saying it had nothing to do. */
+const NOTHING_DONE = /^(?:nothing (?:added )?to commit|no changes added to commit|Everything up-to-date)/m;
+
+/** Whether the output shows a push that moved a ref. `git fetch` and `git pull` list refs the same way, under `From`. */
+function showsPush(text: string): boolean {
+  let fetched = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^(?:From|To) \S/.test(line)) fetched = line.startsWith('From');
+    else if (!fetched && REF_MOVED.test(line)) return true;
+  }
+  return false;
+}
+
+export interface ShellChanges {
+  commit: boolean;
+  push: boolean;
+  /** A commit or a push whose output does not show whether it did anything (`git push -q`). */
+  unshown: boolean;
+  staging: boolean;
+  other: boolean;
+}
+
+/**
+ * What a shell command changes outside ignored folders. A commit and a push are named only when they are known to
+ * have happened: by what git printed, or, for a commit, by the success of a command that cannot succeed without it.
+ */
+export function shellChanges(command: string, dialect: 'bash' | 'powershell', env: ClassifyEnv, result?: ToolUse['shellResult']): ShellChanges {
   const a = analyzeCommand(command, dialect);
-  let git = false;
+  const bare = (s: string) => s.replace(/\s+/g, '');
+  // One command, or several joined by && alone: a success is then the success of every one of them.
+  const chained = !a.issues.length && a.invocations.every((i) => !i.via.length) && bare(a.code) === bare(a.invocations.map((i) => i.raw).join('&&'));
+  const text = result?.text ?? '';
+  let commit = false;
+  let push = false;
+  let unshown = false;
   let staging = false;
   let other = false;
   for (const inv of a.invocations) {
     if (inv.writes.some((w, i) => !inv.writeDynamic[i] && !ignored(w, env))) other = true;
     if (inv.program === 'git') {
       const call = parseGit(inv.args, inv.dynamic, env);
-      if (call.sub === 'commit' || call.sub === 'push') git = true;
-      else if (call.sub === 'add' || call.sub === 'stage') staging = true;
+      if (call.sub === 'commit' || call.sub === 'push') {
+        const isCommit = call.sub === 'commit';
+        const preview = isCommit ? call.args.some((arg) => /^--(?:dry-run|short|long|porcelain)$/.test(arg)) : planPush(call.args, null).dryRun;
+        const shown = isCommit ? COMMIT_MADE.test(text) || (!preview && chained && result?.ok === true) : !preview && showsPush(text);
+        if (shown && isCommit) commit = true;
+        else if (shown) push = true;
+        else if (result && !preview && !NOTHING_DONE.test(text) && (result.ok || a.invocations.length > 1)) unshown = true;
+      } else if (call.sub === 'add' || call.sub === 'stage') staging = true;
       else if (MUTATING_GIT.test(call.sub) && !gitOnlyReads(call.sub, call.args)) other = true;
       continue;
     }
@@ -115,12 +159,12 @@ export function shellChanges(command: string, dialect: 'bash' | 'powershell', en
     )
       other = true;
   }
-  return { git, staging, other };
+  return { commit, push, unshown, staging, other };
 }
 
 /** Counts what a turn changed. Blind spot, stated: a script run as `node x.js` may write files unseen. */
 export function classifyTurn(uses: readonly ToolUse[], env: ClassifyEnv): TurnActs {
-  const acts: TurnActs = { files: 0, memoryFiles: 0, settings: 0, git: 0, shell: 0, external: 0 };
+  const acts: TurnActs = { files: 0, memoryFiles: 0, settings: 0, commits: 0, pushes: 0, shell: 0, external: 0 };
   const seen = new Set<string>();
   for (const u of uses) {
     const shell = shellOf(u.name);
@@ -135,9 +179,10 @@ export function classifyTurn(uses: readonly ToolUse[], env: ClassifyEnv): TurnAc
       else if (env.memoryRoots.some((m) => isUnder(p, resolvePath(m, env), env.platform))) acts.memoryFiles++;
       else acts.files++;
     } else if (shell) {
-      const r = shellChanges(String(u.input.command ?? ''), shell, env);
-      if (r.git) acts.git++;
-      if (r.other || r.staging) acts.shell++;
+      const r = shellChanges(String(u.input.command ?? ''), shell, env, u.shellResult);
+      if (r.commit) acts.commits++;
+      if (r.push) acts.pushes++;
+      if (r.other || r.staging || r.unshown) acts.shell++;
     } else if (u.name.startsWith('mcp__') && actsOutside(u.name)) {
       acts.external++;
     }
@@ -178,7 +223,7 @@ export interface Footer {
  * chooses them. No memory line, as a first installation has no memory repository to push.
  */
 export function sampleFooter(lang: Lang): string[] {
-  const acts: TurnActs = { files: 2, memoryFiles: 0, settings: 0, git: 0, shell: 0, external: 0 };
+  const acts: TurnActs = { files: 2, memoryFiles: 0, settings: 0, commits: 0, pushes: 0, shell: 0, external: 0 };
   return buildFooter({ memory: { state: null }, acts, five: 83, week: null, weeklyTarget: null, showFiveFrom: 70, showWeekFrom: 85 }, lang).lines;
 }
 
@@ -214,7 +259,8 @@ export function buildFooter(f: FooterFacts, lang: Lang): Footer {
   if (a.files) parts.push(count('footer.acts.files', a.files));
   if (a.memoryFiles) parts.push(count('footer.acts.memory', a.memoryFiles));
   if (a.settings) parts.push(tIn(lang, 'footer.acts.settings'));
-  if (a.git) parts.push(tIn(lang, 'footer.acts.git'));
+  if (a.commits) parts.push(tIn(lang, 'footer.acts.commit'));
+  if (a.pushes) parts.push(tIn(lang, 'footer.acts.push'));
   if (a.shell) parts.push(count('footer.acts.shell', a.shell));
   if (a.external) parts.push(count('footer.acts.external', a.external));
   const changedLabel = tIn(lang, 'footer.changed');

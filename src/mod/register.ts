@@ -2098,11 +2098,14 @@ async function onToolCall($: $, e: In<'tool.call'>, next: Nx<'tool.call'>): Out<
     if (made.length) await saveProv($, c, (p) => withMade(p, made));
   }
   if (ran && e.agentId === undefined && c.carried?.read) await measureReread($, c, tool, input);
+  const dialect = shellOf(tool);
   if (ran && e.agentId === undefined) {
-    c.turn.uses.push({ name: tool, input });
+    const text = result.text ?? (typeof result.result === 'string' ? result.result : '');
+    const use: ToolUse = { name: tool, input, ...(dialect ? { shellResult: { ok: result.isError !== true, text } } : {}) };
+    c.turn.uses.push(use);
     // The turn's first change is kept at once: a session whose window is shut mid-turn still owes its note.
     if (!c.turn.changed) {
-      const acts = classifyTurn([{ name: tool, input }], classifyEnvFor(c, cwd));
+      const acts = classifyTurn([use], classifyEnvFor(c, cwd));
       if (acts.files + acts.shell + acts.settings > 0) await keepChange($, c);
     }
   }
@@ -2112,7 +2115,6 @@ async function onToolCall($: $, e: In<'tool.call'>, next: Nx<'tool.call'>): Out<
     await refreshStatus($, c);
   }
   // In a restricted mode a command judged "only reads" ran: does Claude Code's own check agree? A gap is recorded.
-  const dialect = shellOf(tool);
   if (dialect && guard && isRestricted(guard.mode) && ran && !result.isError && !result.isReadOnly) {
     const effects = commandEffects(String(input.command ?? ''), dialect, { ...pathEnv(c, cwd), env: c.env }).effects;
     if (strongest(effects) === 'read' && effects.length)

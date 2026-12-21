@@ -65,14 +65,14 @@ test('classifyTurn counts distinct files, memory, git and changing commands', ()
       { name: 'Edit', input: { file_path: 'C:\\dev\\app\\a.ts' } },
       { name: 'Write', input: { file_path: 'C:/dev/mem/note.md' } },
       { name: 'Write', input: { file_path: 'C:/Users/ada/AppData/Local/Temp/x.txt' } },
-      { name: 'Bash', input: { command: 'git commit -m x && git push' } },
+      { name: 'Bash', input: { command: 'git commit -m x' }, shellResult: { ok: true, text: '[main deadbee] x' } },
       { name: 'Bash', input: { command: 'ls -la && cat a.ts 2>/dev/null' } },
       { name: 'Bash', input: { command: 'npm install' } },
       { name: 'Read', input: { file_path: 'C:/dev/app/a.ts' } },
     ],
     env,
   );
-  assert.deepEqual(acts, { files: 1, memoryFiles: 1, settings: 0, git: 1, shell: 1, external: 0 });
+  assert.deepEqual(acts, { files: 1, memoryFiles: 1, settings: 0, commits: 1, pushes: 0, shell: 1, external: 0 });
 });
 
 test('listing forms of git subcommands that can change things are only reads', () => {
@@ -85,17 +85,56 @@ test('listing forms of git subcommands that can change things are only reads', (
 test('staging is a changing command in the footer, apart from anything else the command changes', () => {
   assert.equal(classifyTurn([{ name: 'Bash', input: { command: 'git add -A' } }], env).shell, 1);
   assert.equal(classifyTurn([{ name: 'Bash', input: { command: 'git stage a.ts' } }], env).shell, 1);
-  assert.deepEqual(shellChanges('git add -A && git commit -m x', 'bash', env), { git: true, staging: true, other: false });
-  assert.deepEqual(shellChanges('git stage a.ts', 'bash', env), { git: false, staging: true, other: false });
-  assert.deepEqual(shellChanges('git add a.ts; rm b.ts', 'bash', env), { git: false, staging: true, other: true });
-  assert.deepEqual(shellChanges('git status', 'bash', env), { git: false, staging: false, other: false });
+  assert.deepEqual(shellChanges('git add -A && git commit -m x', 'bash', env), { commit: false, push: false, unshown: false, staging: true, other: false });
+  assert.deepEqual(shellChanges('git stage a.ts', 'bash', env), { commit: false, push: false, unshown: false, staging: true, other: false });
+  assert.deepEqual(shellChanges('git add a.ts; rm b.ts', 'bash', env), { commit: false, push: false, unshown: false, staging: true, other: true });
+  assert.deepEqual(shellChanges('git status', 'bash', env), { commit: false, push: false, unshown: false, staging: false, other: false });
+});
+
+test('the summary names a commit and a push only when they are known to have happened', () => {
+  const committed = '[main (root-commit) 12231ed] example';
+  const pushed = 'To ../fixture.git\n   10db741..12231ed  main -> main';
+  const fetched = 'From ../fixture\n   10db741..12231ed  main       -> origin/main\nUpdating 10db741..12231ed';
+  const porcelain = 'To ../fixture.git\n*\trefs/heads/main:refs/heads/main\t[new branch]\nDone';
+  // The command, what it printed, whether it succeeded; then the commit, the push, and "something, not shown what".
+  const examples = [
+    ['git commit -m example', committed, true, 'commit'],
+    ['git commit -q -m example', '', true, 'commit'],
+    ['cd app && git commit -q -m example', '', true, 'commit'],
+    ['git commit --dry-run', 'On branch main', true, ''],
+    ['git commit -m example', 'nothing to commit, working tree clean', false, ''],
+    ['git commit -m example', 'a hook said no', false, ''],
+    ['git commit -m example; true', 'nothing to commit, working tree clean', true, ''],
+    ['git push', pushed, true, 'push'],
+    ['git push 2>&1 | tail -1', '   10db741..12231ed  main -> main', true, 'push'],
+    ['git push -u origin new', 'To ../fixture.git\n * [new branch]      new -> new', true, 'push'],
+    ['git push origin --delete old', 'To ../fixture.git\n - [deleted]         old', true, 'push'],
+    ['git push --porcelain', porcelain, true, 'push'],
+    ['git push -n', pushed, true, ''],
+    ['git push', 'Everything up-to-date', true, ''],
+    ['git push', 'To ../fixture.git\n ! [rejected]        main -> main (fetch first)', false, ''],
+    ['git pull && git push', fetched + '\nEverything up-to-date', true, ''],
+    ['git pull && git push', fetched + '\n' + pushed, true, 'push'],
+    ['git push -q', '', true, 'unshown'],
+    ['git commit -m example && git push', committed + '\nEverything up-to-date', true, 'commit'],
+    ['git commit -m example && git push', committed + '\n' + pushed, true, 'commit push'],
+    ['git commit -m example; git push -q || true', committed, true, 'commit unshown'],
+    ['git push && false', pushed, false, 'push'],
+  ] as const;
+  for (const [command, text, ok, want] of examples) {
+    const { commit, push, unshown } = shellChanges(command, 'bash', env, { ok, text });
+    const got = [commit && 'commit', push && 'push', unshown && 'unshown'].filter(Boolean).join(' ');
+    assert.equal(got, want, `${command} | ${text}`);
+  }
+  // What is not shown still counts as a change, under no name of its own.
+  assert.equal(classifyTurn([{ name: 'Bash', input: { command: 'git push -q' }, shellResult: { ok: true, text: '' } }], env).shell, 1);
 });
 
 test('the footer reads like the working rules ask, in Turkish', () => {
   const f = buildFooter(
     {
       memory: { state: 'pushed' },
-      acts: { files: 2, memoryFiles: 0, settings: 0, git: 1, shell: 0, external: 0 },
+      acts: { files: 2, memoryFiles: 0, settings: 0, commits: 1, pushes: 0, shell: 0, external: 0 },
       five: 72,
       week: 23,
       weeklyTarget: null,
@@ -104,11 +143,11 @@ test('the footer reads like the working rules ask, in Turkish', () => {
     },
     'tr',
   );
-  assert.deepEqual(f.lines, ['Hafıza İtildi: Evet', 'İşlem Yapıldı: Evet (2 dosya yazıldı, git commit/push)', '5 Saatlik Kota: 72']);
+  assert.deepEqual(f.lines, ['Hafıza İtildi: Evet', 'İşlem Yapıldı: Evet (2 dosya yazıldı, git commit)', '5 Saatlik Kota: 72']);
   const none = buildFooter(
     {
       memory: { state: 'unchanged' },
-      acts: { files: 0, memoryFiles: 0, settings: 0, git: 0, shell: 0, external: 0 },
+      acts: { files: 0, memoryFiles: 0, settings: 0, commits: 0, pushes: 0, shell: 0, external: 0 },
       five: 10,
       week: 30,
       weeklyTarget: 39,
@@ -121,7 +160,7 @@ test('the footer reads like the working rules ask, in Turkish', () => {
   const noGit = buildFooter(
     {
       memory: { state: null },
-      acts: { files: 0, memoryFiles: 0, settings: 0, git: 0, shell: 0, external: 0 },
+      acts: { files: 0, memoryFiles: 0, settings: 0, commits: 0, pushes: 0, shell: 0, external: 0 },
       five: null,
       week: null,
       weeklyTarget: null,
@@ -137,7 +176,7 @@ test('checkFooter accepts right lines and names wrong ones', () => {
   const f = buildFooter(
     {
       memory: { state: 'pushed' },
-      acts: { files: 1, memoryFiles: 0, settings: 0, git: 0, shell: 0, external: 0 },
+      acts: { files: 1, memoryFiles: 0, settings: 0, commits: 0, pushes: 0, shell: 0, external: 0 },
       five: 80,
       week: 30,
       weeklyTarget: 39,

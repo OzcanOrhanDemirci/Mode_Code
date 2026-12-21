@@ -256,7 +256,15 @@ test('footer: the lines the tool builds always pass its own check, in both langu
     { state: 'unknown' as const },
     { state: 'noUpstream' as const },
   );
-  const acts = fc.record({ files: fc.nat(5), memoryFiles: fc.nat(3), settings: fc.nat(2), git: fc.nat(3), shell: fc.nat(3), external: fc.nat(2) });
+  const acts = fc.record({
+    files: fc.nat(5),
+    memoryFiles: fc.nat(3),
+    settings: fc.nat(2),
+    commits: fc.nat(3),
+    pushes: fc.nat(3),
+    shell: fc.nat(3),
+    external: fc.nat(2),
+  });
   const pct = fc.option(fc.integer({ min: 0, max: 100 }), { nil: null });
   fc.assert(
     fc.property(
