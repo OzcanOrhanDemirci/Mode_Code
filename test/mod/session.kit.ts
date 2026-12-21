@@ -5,6 +5,7 @@
  * long work. The world beneath is in memory (see world.ts).
  */
 import { test, expect, mock } from 'claude-code/testing';
+import { testAsWindows } from './host.ts';
 import { DATA, PROJECT, SESSION, WIN, world } from './world.ts';
 
 const PROJECTS = { projects: [{ id: 'mode-code', names: ['terminal'] }] };
@@ -101,7 +102,7 @@ test('another session in the folder is said while it runs; one that ended, or wh
   expect(w.ran.filter((a) => a[0] === 'ps' && a[4] === '222').length).toBe(1);
 });
 
-test('on Windows a process number handed to another program is a session gone; a lookup that fails keeps it', async ($, on) => {
+testAsWindows('on Windows a process number handed to another program is a session gone; a lookup that fails keeps it', async ($, on) => {
   const rows: Record<string, string> = { '111': '"claude.exe","111","Console","1","500 K"', '333': '"notepad.exe","333","Console","1","9 K"' };
   let fails = false;
   const w = world(on, {

@@ -6,6 +6,7 @@
  * world beneath is in memory (see world.ts).
  */
 import { test, expect } from 'claude-code/testing';
+import { testAsWindows } from './host.ts';
 import { world, DATA, WIN } from './world.ts';
 
 const typed = (text: string) => ({ text, wait: false, origin: { kind: 'composer' } }) as any;
@@ -244,32 +245,35 @@ test('at work now: the call running with its time counted by the surface; an age
   await ui.unmount();
 });
 
-test('the activity: what waits for you first; a line with a place opens the control center there; All activity and Control center too', async ($, on) => {
-  const w = world(on, { windows: true, env: { WT_SESSION: 'x' }, programs: (argv) => (argv[0] === 'wt.exe' ? { exitCode: 0 } : undefined) });
-  w.write(
-    `${WIN.DATA}/install/manifest.json`,
-    JSON.stringify({ v: 1, app: 'mode-code', node: 'C:/Program Files/nodejs/node.exe', cli: 'C:/dev/tc/dist/cli.mjs' }),
-  );
-  w.write('C:/dev/tc/dist/cli.mjs', '// the control center');
-  await run($, '0');
-  const ui = await mount($);
-  expect(await words(ui)).toContain('Nothing yet. What Mode_Code does as Claude works shows here, each line with its why.');
-  // The belt stops a call: a line, with the rule behind it, and the place it is changed.
-  await $.tool.call({ tool: 'Bash', command: 'git push --force origin main', tool_use_id: 'tu9' } as any).catch(() => undefined);
-  await flush();
-  expect(await words(ui)).toContain('In this session');
-  const line = textOf(node(await ui.drawn(), 'act-0'));
-  expect(line).toMatch(/^\d\d:\d\d(?: [AP]M)? [✗?] /);
-  await ui.press({ key: 'act-0' });
-  expect(w.ran.at(-1)?.slice(-2)?.[0]).toBe('open');
-  expect(String(w.ran.at(-1)?.at(-1))).toMatch(/^protection\/rules\//);
-  await ui.press({ key: 'all-activity' });
-  expect(w.ran.at(-1)?.slice(-2)).toEqual(['open', 'activity/feed']);
-  await ui.press({ key: 'center' });
-  expect(w.ran.at(-1)?.at(-1)).toBe('C:/dev/tc/dist/cli.mjs');
-  expect(w.toasts.at(-1)).toBe('The control center opened in a new tab.');
-  await ui.unmount();
-});
+testAsWindows(
+  'the activity: what waits for you first; a line with a place opens the control center there; All activity and Control center too',
+  async ($, on) => {
+    const w = world(on, { windows: true, env: { WT_SESSION: 'x' }, programs: (argv) => (argv[0] === 'wt.exe' ? { exitCode: 0 } : undefined) });
+    w.write(
+      `${WIN.DATA}/install/manifest.json`,
+      JSON.stringify({ v: 1, app: 'mode-code', node: 'C:/Program Files/nodejs/node.exe', cli: 'C:/dev/tc/dist/cli.mjs' }),
+    );
+    w.write('C:/dev/tc/dist/cli.mjs', '// the control center');
+    await run($, '0');
+    const ui = await mount($);
+    expect(await words(ui)).toContain('Nothing yet. What Mode_Code does as Claude works shows here, each line with its why.');
+    // The belt stops a call: a line, with the rule behind it, and the place it is changed.
+    await $.tool.call({ tool: 'Bash', command: 'git push --force origin main', tool_use_id: 'tu9' } as any).catch(() => undefined);
+    await flush();
+    expect(await words(ui)).toContain('In this session');
+    const line = textOf(node(await ui.drawn(), 'act-0'));
+    expect(line).toMatch(/^\d\d:\d\d(?: [AP]M)? [✗?] /);
+    await ui.press({ key: 'act-0' });
+    expect(w.ran.at(-1)?.slice(-2)?.[0]).toBe('open');
+    expect(String(w.ran.at(-1)?.at(-1))).toMatch(/^protection\/rules\//);
+    await ui.press({ key: 'all-activity' });
+    expect(w.ran.at(-1)?.slice(-2)).toEqual(['open', 'activity/feed']);
+    await ui.press({ key: 'center' });
+    expect(w.ran.at(-1)?.at(-1)).toBe('C:/dev/tc/dist/cli.mjs');
+    expect(w.toasts.at(-1)).toBe('The control center opened in a new tab.');
+    await ui.unmount();
+  },
+);
 
 test('the quota: two meters with where the work wraps up and when each period starts over; the budget a press away', async ($, on) => {
   const w = world(on);

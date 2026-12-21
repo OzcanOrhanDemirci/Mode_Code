@@ -9,7 +9,7 @@
  * Exit: 0 passed · 1 failed · 0 with "skipped" when Claude Code is not installed (nothing to run against).
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -152,6 +152,16 @@ try {
   for (const f of kits) cpSync(join(root, 'test', 'mod', f), join(work, 'tests', f.replace(/\.kit\.ts$/, '.test.ts')));
   for (const f of readdirSync(join(root, 'test', 'mod')).filter((x) => x.endsWith('.ts') && !x.endsWith('.kit.ts')))
     cpSync(join(root, 'test', 'mod', f), join(work, 'tests', f));
+  // Claude Code 2.1.354 and newer refuse a path with a colon off Windows, so the tests that play Windows run on it only.
+  if (process.platform !== 'win32') {
+    const host = join(work, 'tests', 'host.ts');
+    const text = readFileSync(host, 'utf8');
+    const off = text.replace('const WINDOWS_HOST: boolean = true;', 'const WINDOWS_HOST: boolean = false;');
+    if (off === text) throw new Error('test-mod: test/mod/host.ts no longer has the line that names the host');
+    writeFileSync(host, off);
+    const left = kits.reduce((n, f) => n + (readFileSync(join(root, 'test', 'mod', f), 'utf8').match(/^testAsWindows\(/gm) ?? []).length, 0);
+    console.log(`test-mod: ${left} tests that play a Windows machine left out here; they run on Windows`);
+  }
   const r = claude(['plugin', 'test', work], { stdio: 'inherit' });
   status = r.status ?? 1;
 } finally {

@@ -5,6 +5,7 @@
  * The world beneath is in memory (see world.ts).
  */
 import { test, expect, mock } from 'claude-code/testing';
+import { testAsWindows } from './host.ts';
 import { world, DATA, HOME, PROJECT, SESSION, WIN } from './world.ts';
 
 const typed = (text: string) => ({ text, wait: false, origin: { kind: 'composer' } }) as any;
@@ -200,7 +201,7 @@ const opensTab = (argv: string[]) => (argv[0] === 'wt.exe' ? { exitCode: 0 } : u
 
 // Where no surface draws a pane (a session with no screen), /0 opens the control center itself, as before the cockpit;
 // at a screen the cockpit's Control center does the same (test/mod/cockpit.kit.ts).
-test('/0 with no pane to draw opens the control center in a new tab of Windows Terminal, in the session folder', async ($, on) => {
+testAsWindows('/0 with no pane to draw opens the control center in a new tab of Windows Terminal, in the session folder', async ($, on) => {
   const w = world(on, { lang: 'tr', windows: true, env: { WT_SESSION: 'f7502808' }, programs: opensTab, paneless: true });
   installed(w);
   await run($, '4');
@@ -214,7 +215,7 @@ test('/0 with no pane to draw opens the control center in a new tab of Windows T
   expect(w.events().filter((e: any) => e.kind === 'center')).toEqual([expect.objectContaining({ via: 'windows-terminal', ok: true })]);
 });
 
-test('/0 that cannot open says why and how to open it by hand, then the menu', async ($, on) => {
+testAsWindows('/0 that cannot open says why and how to open it by hand, then the menu', async ($, on) => {
   const w = world(on, {
     paneless: true,
     windows: true,
@@ -235,7 +236,7 @@ test('/0 that cannot open says why and how to open it by hand, then the menu', a
 
 const APPS = 'C:/Users/ada/AppData/Local/Microsoft/WindowsApps';
 
-test('/0 runs Windows Terminal by its alias, by the full path: Claude Code will not look it up by name in a session opened at home', async ($, on) => {
+testAsWindows('/0 runs Windows Terminal by its alias, by the full path: Claude Code will not look it up by name in a session opened at home', async ($, on) => {
   // As Claude Code 2.1.296 does: a bare name found in the alias folder, under the session's folder, is refused.
   const refusedByName = (argv: string[]) =>
     argv[0] === `${APPS}/wt.exe` ? { exitCode: 0 } : argv[0] === 'wt.exe' ? { exitCode: 1, stderr: 'not found or is in an unsafe location' } : undefined;
@@ -256,7 +257,7 @@ test('/0 runs Windows Terminal by its alias, by the full path: Claude Code will 
   ]);
 });
 
-test('/0 does not run a program copied into the alias folder: only a link is an alias; the name goes to Claude Code', async ($, on) => {
+testAsWindows('/0 does not run a program copied into the alias folder: only a link is an alias; the name goes to Claude Code', async ($, on) => {
   const w = world(on, {
     windows: true,
     startedAtHome: true,
@@ -270,7 +271,7 @@ test('/0 does not run a program copied into the alias folder: only a link is an 
   expect(w.ran.map((argv) => argv[0])).toEqual(['wt.exe']);
 });
 
-test('/0 with no record of the installation, or a program that is gone, names the repair and runs nothing', async ($, on) => {
+testAsWindows('/0 with no record of the installation, or a program that is gone, names the repair and runs nothing', async ($, on) => {
   const w = world(on, { windows: true, env: { WT_SESSION: 'x' }, programs: opensTab, paneless: true });
   const none = await runFrom($, '0', { kind: 'composer' });
   expect(none.text.split('\n')[0]).toBe('Where the control center is was not recorded at installation: "mode-code doctor --fix" records it.');
@@ -297,7 +298,7 @@ test('/0 inside tmux opens a window of that tmux, in the session folder', async 
   expect(w.ran).toEqual([['tmux', 'new-window', '-n', 'Mode_Code', '-c', PROJECT, `cd '${PROJECT}' && exec '/usr/bin/node' '${HOME}/tc/cli.mjs'`]]);
 });
 
-test('a press on "0" of the strip at the terminal shows the cockpit, and again hides it; on the phone it says the menu', async ($, on) => {
+testAsWindows('a press on "0" of the strip at the terminal shows the cockpit, and again hides it; on the phone it says the menu', async ($, on) => {
   const w = world(on, { windows: true, env: { WT_SESSION: 'x' }, programs: opensTab });
   installed(w);
   await run($, '3');
@@ -391,7 +392,7 @@ test('a keyword after /6 is that keyword: nothing starts', async ($, on) => {
   expect(w.modState().flowId ?? null).toBe(null);
 });
 
-test('/9 and /full-auto choose full autonomy at once, on native Windows too, and ask nothing; what it means is said once', async ($, on) => {
+testAsWindows('/9 and /full-auto choose full autonomy at once, on native Windows too, and ask nothing; what it means is said once', async ($, on) => {
   const w = world(on, { windows: true, answer: 'allow' });
   const card = 'Full autonomy asks nothing. What cannot be undone it does not do: it leaves it to you, with the command.';
   expect((await run($, '9')).text).toBe('Now: free · full auto');
@@ -405,7 +406,7 @@ test('/9 and /full-auto choose full autonomy at once, on native Windows too, and
   expect(w.toasts.filter((t: string) => t === card)).toHaveLength(1);
 });
 
-test('the strip above the prompt: every control, those in effect marked, on Windows too; a press runs the command', async ($, on) => {
+testAsWindows('the strip above the prompt: every control, those in effect marked, on Windows too; a press runs the command', async ($, on) => {
   const w = world(on, { windows: true });
   const session = mock.session(on);
   await run($, '3');
@@ -667,29 +668,32 @@ test('the keyboard on the strip: the card of the control under the focus says it
   await ui.unmount();
 });
 
-test("the count of this session's activity, and Mo, open the cockpit; where none can be drawn, the control center's Activity; from the phone they say where", async ($, on) => {
-  const w = world(on, { windows: true, env: { WT_SESSION: 'x' }, programs: opensTab });
-  installed(w);
-  await run($, '3');
-  const ui: any = await $.ui.mount({ plugin: 'mode-code', surface: 'terminal', component: 'AbovePrompt', props: band } as any);
-  expect(textOf(node(await ui.drawn(), 'strip-activity'))).toMatch(/^activity \d+…$/);
-  await ui.press({ key: 'strip-activity' });
-  expect(w.panes).toEqual(['cockpit']);
-  expect(w.ran).toEqual([]);
-  // Open already: Mo brings it forward, and leaves it open.
-  await ui.pointer({ type: 'up', x: 1, y: 0, button: 'left', in: 'mo' });
-  for (let i = 0; i < 20; i++) await Promise.resolve();
-  expect(w.panes).toEqual(['cockpit']);
-  expect(textOf(node(await ui.drawn(), 'strip-0'))).toBe('0 ≡ cockpit ●');
-  await ui.unmount();
-  const desk: any = await $.ui.mount({ plugin: 'mode-code', surface: 'desktop', component: 'AbovePrompt', props: band } as any);
-  await desk.press({ key: 'strip-activity' });
-  expect(w.toasts.at(-1)).toBe('The cockpit and the control center open on the computer: /0 typed there shows the cockpit.');
-  expect(w.ran).toEqual([]);
-  await desk.unmount();
-});
+testAsWindows(
+  "the count of this session's activity, and Mo, open the cockpit; where none can be drawn, the control center's Activity; from the phone they say where",
+  async ($, on) => {
+    const w = world(on, { windows: true, env: { WT_SESSION: 'x' }, programs: opensTab });
+    installed(w);
+    await run($, '3');
+    const ui: any = await $.ui.mount({ plugin: 'mode-code', surface: 'terminal', component: 'AbovePrompt', props: band } as any);
+    expect(textOf(node(await ui.drawn(), 'strip-activity'))).toMatch(/^activity \d+…$/);
+    await ui.press({ key: 'strip-activity' });
+    expect(w.panes).toEqual(['cockpit']);
+    expect(w.ran).toEqual([]);
+    // Open already: Mo brings it forward, and leaves it open.
+    await ui.pointer({ type: 'up', x: 1, y: 0, button: 'left', in: 'mo' });
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(w.panes).toEqual(['cockpit']);
+    expect(textOf(node(await ui.drawn(), 'strip-0'))).toBe('0 ≡ cockpit ●');
+    await ui.unmount();
+    const desk: any = await $.ui.mount({ plugin: 'mode-code', surface: 'desktop', component: 'AbovePrompt', props: band } as any);
+    await desk.press({ key: 'strip-activity' });
+    expect(w.toasts.at(-1)).toBe('The cockpit and the control center open on the computer: /0 typed there shows the cockpit.');
+    expect(w.ran).toEqual([]);
+    await desk.unmount();
+  },
+);
 
-test("where no pane can be drawn, the activity's count opens the control center at its Activity page", async ($, on) => {
+testAsWindows("where no pane can be drawn, the activity's count opens the control center at its Activity page", async ($, on) => {
   const w = world(on, { windows: true, env: { WT_SESSION: 'x' }, programs: opensTab, paneless: true });
   installed(w);
   await run($, '3');
@@ -922,7 +926,7 @@ const closed = async (w: any, done: () => boolean) => {
   for (let i = 0; i < 400 && !done(); i++) await Promise.resolve();
 };
 
-test('/00 closes an idle session at once: it says so, starts the helper that closes the tab, then Claude Code exits as for /exit', async ($, on) => {
+testAsWindows('/00 closes an idle session at once: it says so, starts the helper that closes the tab, then Claude Code exits as for /exit', async ($, on) => {
   const w = world(on, { lang: 'tr', windows: true, env: { SYSTEMROOT: 'C:\\WINDOWS' }, programs: starter });
   const cc = engine(on);
   const r = await run($, '00');
