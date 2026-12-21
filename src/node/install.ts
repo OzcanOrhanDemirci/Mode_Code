@@ -114,13 +114,27 @@ export function distDir(): string {
 
 /**
  * The Node.js the hooks will run, by a path that outlives this shell: version managers hand out per-shell
- * links (fnm's "multishells") that disappear, so the link is resolved to the installation it points at.
+ * links (fnm's "multishells") that disappear, so the link is resolved to the installation it points at. Homebrew
+ * is the other way round: that installation is a folder with the version in its name, which the next `brew upgrade`
+ * removes, and every hook would then fail closed; its own link (opt/<formula>) goes on to the new version.
  */
-export function stableNodePath(): string {
+export function stableNodePath(execPath = process.execPath, real: (path: string) => string = realpathSync): string {
   try {
-    return realpathSync(process.execPath);
+    const node = real(execPath);
+    const keg = /^(.+)\/Cellar\/([^/]+)\/[^/]+\/bin\/node$/.exec(node);
+    const link = keg ? `${keg[1]}/opt/${keg[2]}/bin/node` : null;
+    return link && sameFile(link, node, real) ? link : node;
   } catch {
-    return process.execPath;
+    return execPath;
+  }
+}
+
+/** Whether a path exists and leads to this file. */
+function sameFile(path: string, file: string, real: (path: string) => string): boolean {
+  try {
+    return real(path) === file;
+  } catch {
+    return false;
   }
 }
 
@@ -344,10 +358,13 @@ export function applyInstall(l: Layout, plan: InstallPlan, opts: { config?: Part
   ok &&= step('hook-program', () => {
     cpSync(join(dist, 'hook.mjs'), hook);
   });
+  const initialConfig = { ...cloneDefaults(), ...opts.config };
   ok &&= step('marketplace', () => {
     writeMarketplace(l, dist);
-    // The skills kept in the plugin's folder, as the settings say (a fresh folder each install): docs/skills.md.
-    const kept = syncKeptSkills(l, parseConfig(readText(l.config)).config);
+    // Claude Code can copy the plugin at install time. Use the existing settings or the first install's choices
+    // before it copies anything. Persist new settings only once the plugin and hooks are installed.
+    const config = existsSync(l.config) ? parseConfig(readText(l.config)).config : initialConfig;
+    const kept = syncKeptSkills(l, config);
     return kept.added.length ? `skills kept: ${kept.added.join(', ')}` : undefined;
   });
   let pluginInstalled = false;
@@ -380,8 +397,7 @@ export function applyInstall(l: Layout, plan: InstallPlan, opts: { config?: Part
   let createdConfig = false;
   ok &&= step('config', () => {
     if (existsSync(l.config)) return 'kept';
-    const c = { ...cloneDefaults(), ...opts.config } as Config;
-    saveConfig(l, cloneDefaults(), c, 'setup');
+    saveConfig(l, cloneDefaults(), initialConfig, 'setup');
     createdConfig = true;
   });
   ok &&= step('self-test', () => {

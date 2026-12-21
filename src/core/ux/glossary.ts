@@ -16,6 +16,7 @@ export interface Term {
 }
 
 export const GLOSSARY: readonly Term[] = [
+  { idea: 'a branch with extra protections', en: 'protected branch', tr: 'korumalı dal', notTr: /korunan\s+(?:bir\s+|uzak\s+)?dal/iu },
   // "koşu" read as a race; the plural and every case ("koşular", "koşunun") too, but never "koşul", a condition.
   { idea: 'the way of working that asks the person nothing', en: 'full autonomy', tr: 'tam otonom', notTr: /(?<!\p{L})koşu(?:lar|(?!l))/iu },
   { idea: 'helper Claudes that run beside the main one', en: 'agents', tr: 'ajanlar', notEn: /\bsub-?agents?\b/i, notTr: /alt ajan/iu },

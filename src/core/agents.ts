@@ -262,3 +262,30 @@ export function stripAgents(s: AgentsState, running: number, word: string, tight
   const started = s.batch?.started.length ?? 0;
   return `${name}${sep}=${s.n}${s.batch ? `${tight ? '·' : ' · '}${started}/${s.n}` : ''}`;
 }
+
+/**
+ * Ultracode, as the person set it with /effort (null: not this session), the settings say, or their prompt asks.
+ * `apart`: Claude Code said that it is a switch of its own beside the effort level, so a level leaves it as it is.
+ */
+export interface Ultracode {
+  command: boolean | null;
+  settings: boolean;
+  prompt: boolean;
+  apart: boolean;
+}
+
+export const ultracodeNow = (u: Ultracode): boolean => (u.command ?? u.settings) || u.prompt;
+
+/** What typing `/effort <args>` does to it. */
+export function ultracodeTyped(u: Ultracode, args: string): Ultracode {
+  const a = args.trim().toLowerCase();
+  if (/^ultracode(?:\s+on)?$/.test(a)) return { ...u, command: true };
+  if (/^ultracode\s+off$/.test(a) || (!u.apart && /^(?:low|medium|high|xhigh|max|auto)$/.test(a))) return { ...u, command: false };
+  return u;
+}
+
+/** What a command's answer, as the conversation keeps it, says of it; the same object when it says nothing. */
+export function ultracodeSaid(u: Ultracode, row: string): Ultracode {
+  const said = /^\s*<local-command-stdout>\s*(?:Set effort level to .* · )?Ultracode (on|off)\b(.*)/.exec(row);
+  return said ? { ...u, command: said[1] === 'on', apart: u.apart || /\bEffort stays\b/.test(said[2]!) } : u;
+}

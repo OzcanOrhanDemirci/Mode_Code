@@ -21,6 +21,8 @@
 
 Claude Code's permission rules match a command's text: `Bash(git push --force*)` does not match `git -C . push --force`. Mode_Code reads every shell command (bash, PowerShell, cmd) and file write the way the shell and git will, decides it against 54 rules before it runs, and keeps a copy of what a recoverable step would take away. Claude can work unattended in any permission mode, bypass included, and is still stopped before the steps you could not take back. Claude Code's own settings are never changed: Mode_Code answers the questions Claude Code would ask instead.
 
+It is for people who use Claude Code and want to leave it working without risking their files, their repositories or their quota. Mode_Code is made by [Özcan Orhan Demirci](https://github.com/OzcanOrhanDemirci) (Ozcan Orhan Demirci), a developer and AI instructor in İzmir, Türkiye. It is free and open source under Apache-2.0, and an independent project, not Anthropic's.
+
 <p align="center">
   <img src="docs/images/control-center.svg" width="872" alt="The Mode_Code control center, drawn by the program itself: Mo on the first screen, the Now page, the modes and ways of working, the safety belt's rules, a command tested against the belt, a setting explained where it stands, and quota">
 </p>
@@ -103,7 +105,7 @@ Read them before you run them: [install.sh](install.sh) · [install.ps1](install
 | pass options                               | `curl -fsSL <address> \| sh -s -- <options>` | `& ([scriptblock]::Create((irm <address>))) <options>` |
 | answer yes to every question (scripts)     | `--yes`                                      | `-Yes`                                                 |
 | install Claude Code too when it is missing | `--install-claude`                           | `-InstallClaude`                                       |
-| install a given version                    | `--version 1.3.2`                            | `-Version 1.3.2`                                       |
+| install a given version                    | `--version 1.3.3`                            | `-Version 1.3.3`                                       |
 | leave PATH alone                           | `--no-modify-path`                           | `-NoModifyPath`                                        |
 | install the program only                   | `--no-setup`                                 | `-NoSetup`                                             |
 
@@ -314,7 +316,7 @@ Details: [docs/safety-belt.md](docs/safety-belt.md).
 
 - **Nothing leaves your machine unless you send it.** No telemetry, no analytics. The one thing it fetches on its own, and only if you said yes at install, is the newest release's checksum list, once a day, to tell you an update is out; nothing is sent with it. The memory and sync go only where you set them up to go: a private repository of yours, through git and the GitHub CLI, or a folder you chose.
 - **What it reads:** Claude Code's settings files and transcripts (read-only), your memory folders (for git status and secret scans).
-- **What it writes:** its data folder (`~/.mode-code`), and, with your approval at install, four hook entries in your Claude Code user settings (a backup is kept). The plugin is installed through Claude Code's own `claude plugin` command. The one-line installer also writes the program folder, the `mode-code` command and, when needed, one PATH entry, each listed in the record `mode-code uninstall` reads. Before a risky step in Autonomous or full autonomy it keeps what the step would take away: a git reference in that repository (`refs/modecode/net/…`) or a copy in its data folder, at most the newest 100, each removed after 14 days (`mode-code net` lists them).
+- **What it writes:** its data folder (`~/.mode-code`), and, with your approval at install, five hook entries (four before Claude Code 2.1.332) in your Claude Code user settings (a backup is kept). The plugin is installed through Claude Code's own `claude plugin` command. The one-line installer also writes the program folder, the `mode-code` command and, when needed, one PATH entry, each listed in the record `mode-code uninstall` reads. Before a risky step in Autonomous or full autonomy it keeps what the step would take away: a git reference in that repository (`refs/modecode/net/…`) or a copy in its data folder, at most the newest 100, each removed after 14 days (`mode-code net` lists them).
 - **What it downloads:** only when you run the installer: the release from GitHub and, when you have none, Node.js from nodejs.org, each checked against its SHA-256. Releases carry a [build provenance attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations): `gh attestation verify mode-code.tgz --repo OzcanOrhanDemirci/Mode_Code`.
 - **What it stores:** numbers (tokens, tool counts, times) and short texts (session titles, first prompts) with secrets masked before they are written. For each session, what you typed in it (your words are the evidence for a step's target) and fingerprints of what was read from outside: the hosts, addresses and paths it named, and a hash of each line.
 - **Removal:** `mode-code uninstall` undoes exactly what the installation recorded. Commands that lower a protection refuse to run from inside a Claude Code session.
@@ -367,6 +369,8 @@ Next:
 - **More rule templates**: the common stacks, from Python and Go to Docker Compose.
 - **More languages** for the interface, beside English and Turkish.
 - **Linux on musl** (Alpine) in the one-line installer.
+
+Shipped in 1.3.3: Mode_Code with Claude Code 2.1.354, ultracode followed as its own switch, the newest models priced, and messages that say only what happened.
 
 Shipped in 1.3.2: Mode_Code with Claude Code 2.1.332, the safety belt also checking the commands a skill or slash command runs as it loads.
 

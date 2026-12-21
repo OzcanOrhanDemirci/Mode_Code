@@ -10,6 +10,7 @@ import type { SetupIO } from '../app/memory-setup.js';
 import { cloneDefaults, type Config, type FooterMode, type ViewLevel } from '../core/config.js';
 import { sampleFooter } from '../core/footer.js';
 import { tIn, type Lang, type MessageKey } from '../core/i18n/index.js';
+import { wrapText } from '../core/ux/text.js';
 import type { PlanStep, StepKind } from '../node/install.js';
 import { bold, cyan, dim, gray, green, padEnd, red, width } from './style.js';
 
@@ -136,7 +137,7 @@ export interface SummaryOpts {
   /** How a folder is shown: shortened from the home folder. */
   show(dir: string): string;
   memoryAsked: boolean;
-  /** The terminal's columns: the rules are no wider. */
+  /** The terminal's columns: the rules are no wider, and a value too long for its row runs on under itself. */
   columns: number;
 }
 
@@ -160,6 +161,12 @@ export function installSummary(chosen: InstallChoices, o: SummaryOpts): string[]
     [T('install.ask.footer.title'), T(`install.summary.footer.${footer}` as MessageKey)],
   ];
   const label = Math.max(...rows.map(([k]) => width(k))) + 4;
+  // A value goes under its name where its column would be too narrow to read, or would cut a path it holds.
+  const room = o.columns - 5 - label;
+  const row = ([k, v]: [string, string]): string[] =>
+    room >= 24 && v.split(' ').every((word) => width(word) <= room)
+      ? wrapText(v, room, width).map((l, i) => `    ${padEnd(i ? '' : k, label)}${l}`)
+      : [`    ${k}`, ...wrapText(v, Math.max(20, o.columns - 7), width).map((l) => `      ${l}`)];
   const rule = dim('─'.repeat(Math.max(20, Math.min(60, o.columns - 1))));
   return [
     '',
@@ -169,7 +176,7 @@ export function installSummary(chosen: InstallChoices, o: SummaryOpts): string[]
     `  ${bold(T('install.summary.title'))}`,
     '',
     `  ${bold(T('install.summary.choices'))}`,
-    ...rows.map(([k, v]) => `    ${padEnd(k, label)}${v}`),
+    ...rows.flatMap(row),
     '',
     `  ${bold(T('install.summary.does'))}`,
     ...(['plugin', 'backup', 'test'] as const).map((k) => `    • ${T(`install.summary.does.${k}`)}`),

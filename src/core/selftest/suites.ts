@@ -159,7 +159,7 @@ export function footerSuite(): Promise<SuiteResult> {
         const f = buildFooter(
           {
             memory: { state: 'pushed' },
-            acts: { files: 2, memoryFiles: 0, settings: 0, git: 1, shell: 0, external: 0 },
+            acts: { files: 2, memoryFiles: 0, settings: 0, commits: 1, pushes: 0, shell: 0, external: 0 },
             five: 72,
             week: 40,
             weeklyTarget: null,

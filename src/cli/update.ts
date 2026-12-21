@@ -14,10 +14,11 @@ import { distDir, underAgent } from '../node/install.js';
 import { programReceipt } from '../node/program.js';
 import { checkUpdate, runInstaller } from '../node/update.js';
 import { flag, type Args } from './args.js';
-import { terminalIO } from './memory.js';
+import { say, terminalIO } from './ask.js';
 import { bold, colorOn, dim, green, red, yellow } from './style.js';
 
-const say = (s = '') => process.stdout.write(s + '\n');
+/** --json goes out whole; the rest is wrapped to the terminal. */
+const json = (data: object, indent?: number) => process.stdout.write(JSON.stringify(data, null, indent) + '\n');
 
 export async function cmdUpdate(a: Args): Promise<number> {
   return runUpdate(appContext(), { yes: flag(a, 'yes', 'y'), check: flag(a, 'check'), json: flag(a, 'json') });
@@ -29,7 +30,7 @@ export async function runUpdate(ctx: AppContext, opts: { yes: boolean; check: bo
   const asJson = opts.json;
   const onlyCheck = opts.check;
   if (!onlyCheck && underAgent()) {
-    if (asJson) say(JSON.stringify({ schema: `${APP_ID}.update/1`, version: APP_VERSION, ok: false, reason: 'agent' }));
+    if (asJson) json({ schema: `${APP_ID}.update/1`, version: APP_VERSION, ok: false, reason: 'agent' });
     else say(red(T('cli.agentRefused')));
     return 1;
   }
@@ -37,7 +38,7 @@ export async function runUpdate(ctx: AppContext, opts: { yes: boolean; check: bo
   const state = await checkUpdate(ctx.layout, { base });
   const newer = newerThan(APP_VERSION, state.latest);
   if (asJson) {
-    say(JSON.stringify({ schema: `${APP_ID}.update/1`, version: APP_VERSION, latest: state.latest, newer, error: state.error }, null, 2));
+    json({ schema: `${APP_ID}.update/1`, version: APP_VERSION, latest: state.latest, newer, error: state.error }, 2);
     if (onlyCheck || !newer) return state.error && !state.latest ? 1 : 0;
   }
   if (!state.latest) {

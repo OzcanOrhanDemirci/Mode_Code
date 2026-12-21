@@ -55,7 +55,7 @@ Under the table: the units by model with the subagents' share, tool output by to
 
 - **How the work held.** A task's own commits are those whose subject its commit command wrote, in the repository that command worked in (`git -C`, `cd`, else the session's folder), read from `git log` of every local branch. Another commit within 48 hours (and 14 days) whose subject starts `fix:` or `revert:` (git's own `Revert` too) and that shares a code file with one of them marks it fixed; notes, logs, lock files and the changelog tie nothing. A task too recent for the window is not judged, and the memory's own repository is left out.
 - **Per task that held.** All the units over the closed tasks not fixed within 48 hours: the quota a piece of work that stood took, the measure a saving has to lower without the work holding less.
-- **Resets** at a task boundary: how many, the median context read again before the new conversation's first change, and the units they saved, an estimate (what each call of the new conversation no longer read, less the new start written once).
+- **Resets** at a task boundary: how many, the median context read again, and the estimated units saved (what each call of the new conversation no longer read, less the new start written once). The amount read again is the context at the first change minus the context already present at the first call.
 
 ## Comparing two ways of working
 
@@ -69,5 +69,4 @@ Expect a middle of 15 to 20% from the context levers together and a wide range (
 
 ## Not yet
 
-- **Subagents on a smaller model.** Claude Code's own Explore runs on the session's model (Opus when you work with Opus; Claude Code 2.1.302 caps it there). Routing searches to Sonnet waits until the readings show what a Sonnet call weighs in the quota; `mode-code measure` shows the subagents' share by model to decide it from. Meanwhile parallel agents set to exactly N take a model per agent ([agents.md](agents.md)).
 - **A hook that filters test and build output.** Measured elsewhere with mixed results; `mode-code measure` shows how much of the context tool output takes before one is built.

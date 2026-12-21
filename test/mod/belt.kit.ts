@@ -4,6 +4,7 @@
  * raised as a session raises them, the world beneath answered from memory (see world.ts).
  */
 import { test, expect } from 'claude-code/testing';
+import { testAsWindows } from './host.ts';
 import { DATA, PROJECT, world } from './world.ts';
 
 test('a harmless call reaches the tool, untouched', async ($, on) => {
@@ -101,7 +102,7 @@ test('a note ("warn") lets the call run and tells the model', async ($, on) => {
   expect((r.context ?? []).join('\n')).toMatch(/git\.discard-work/);
 });
 
-test('on Windows: every spelling of the data folder is refused, its 8.3 short name too', async ($, on) => {
+testAsWindows('on Windows: every spelling of the data folder is refused, its 8.3 short name too', async ($, on) => {
   const w = world(on, { windows: true });
   for (const p of [
     'C:/Users/ada/.mode-code/config.json',

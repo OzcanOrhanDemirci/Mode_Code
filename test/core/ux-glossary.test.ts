@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { en, type MessageKey } from '../../src/core/i18n/en.js';
 import { tr } from '../../src/core/i18n/tr.js';
 import { GLOSSARY } from '../../src/core/ux/glossary.js';
+import { withTemplates, TEMPLATES } from '../../src/core/templates.js';
 
 /** Messages that may use a ruled-out form, and why. Keep it short: each line is an exception the person reads. */
 const ALLOWED: readonly { key: MessageKey; lang: 'en' | 'tr'; why: string }[] = [
@@ -57,4 +58,14 @@ test('the glossary on docs/design.md is the one the code holds', () => {
     assert.ok(table.includes(g.en), `docs/design.md glossary misses "${g.en}"`);
     assert.ok(table.includes(g.tr), `docs/design.md glossary misses "${g.tr}"`);
   }
+});
+
+test('the templates and Turkish documentation also say korumalı dal', () => {
+  const term = GLOSSARY.find((g) => g.en === 'protected branch')!;
+  for (const old of ['Korunan dala', 'korunan bir dalı', 'Korunan uzak dalı']) assert.match(old, term.notTr!);
+  const files = ['../../README.tr.md', '../../docs/images/control-center-tr.svg'];
+  const texts = files.map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'));
+  texts.push(...TEMPLATES.map(({ id }) => withTemplates(null, [id], 'tr')));
+  for (const text of texts) assert.doesNotMatch(text, term.notTr!);
+  assert.doesNotMatch('Korunan klasörler', term.notTr!);
 });

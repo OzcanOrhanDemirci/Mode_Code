@@ -561,8 +561,8 @@ export function defineCliTests(mode: 'source' | 'dist' | 'package'): void {
         /How the committed work held: 1 of 2 tasks were fixed or taken back by a later commit on the same code within 48 hours, 1 of 1 within 14 days\./,
       );
       assert.match(held, /Per task that held \(closed, no fix within 48 hours; 1 tasks\): [\d.]+ units, - weekly points/);
-      assert.match(held, /after a reset \(52 K read again\)/);
-      assert.match(held, /Resets at a task boundary: 1, a median of 52 K read again/);
+      assert.match(held, /after a reset \(12 K read again\)/);
+      assert.match(held, /Resets at a task boundary: 1, a median of 12 K read again/);
     } finally {
       w.done();
     }

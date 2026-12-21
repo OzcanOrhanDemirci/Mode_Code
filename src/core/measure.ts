@@ -20,15 +20,17 @@ export interface Price {
 }
 
 /**
- * Per million tokens, US dollars (the Claude API's first-party rates, 2026-10). A cache write costs 1.25
- * times the input for five minutes and twice for an hour; reads are each model's own rate. Haiku 5.5's
- * read rate is not listed, so it is the usual tenth of its input; above 100K tokens of prompt it costs
- * five times as much.
+ * Per million tokens, US dollars (the Claude API's first-party rates, 2026-12-22). A cache write costs 1.25
+ * times the input for five minutes and twice for an hour; reads are each model's own rate. Haiku 5.5
+ * costs five times as much above 100K tokens of prompt.
  */
 export const PRICES: Readonly<Record<string, Price>> = {
+  'claude-fable-5-2': { input: 8, output: 40, read: 0.2 },
   'claude-fable-5-1': { input: 10, output: 50, read: 0.25 },
+  'claude-opus-5-6': { input: 4, output: 20, read: 0.2 },
   'claude-opus-5-5': { input: 4, output: 20, read: 0.2 },
-  'claude-sonnet-5-5': { input: 2, output: 10, read: 0.2 },
+  'claude-sonnet-5-6': { input: 2, output: 10, read: 0.1 },
+  'claude-sonnet-5-5': { input: 2, output: 10, read: 0.1 },
   'claude-haiku-5-5': { input: 0.1, output: 0.5, read: 0.01, longPrompt: 100_000, longFactor: 5 },
 };
 
@@ -305,7 +307,7 @@ export interface Traces {
   /** The commands that committed, as written (the first 600 characters): what tells the task's own commits by their subject. */
   committed: string[];
   /** The task began a conversation that a reset at a task boundary started: what it read again before its first change. */
-  reset: { before: number; ready: number | null } | null;
+  reset: { before: number; ready: number | null; reread: number | null } | null;
   /**
    * A later commit fixed or took back what the task committed (a `fix:` or `revert:` sharing a code file) within 48
    * hours, and within 14 days; null where the task committed nothing found or the time has not passed yet.

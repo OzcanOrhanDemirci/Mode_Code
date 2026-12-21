@@ -4,6 +4,34 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-22
+
+Mode_Code with the newest Claude Code: ultracode is followed as the separate switch it now is, and use of the newest models is priced. Several messages that said more than was true are corrected, and the installer's screens hold together in a narrow terminal. Checked against Claude Code 2.1.354.
+
+### Upgrading from 1.3.2
+
+- **How:** `mode-code update`, from your own terminal rather than inside a Claude Code session. Settings, history and handoff notes are kept.
+- **Unchanged:** the safety belt's decisions, the modes, the ways of working, the strip and the cockpit; Claude Code 2.1.290 or newer for the plugin (2.1.295 for the safety-net hook, 2.1.332 for the check on a skill's commands) and Node.js 22.13 or newer.
+
+### Fixed
+
+- Ultracode stays on when you change only the effort level. In Claude Code it is a switch of its own beside the level, so `/effort high` leaves it on; Mode_Code took any level as its end, said it was off and brought your parallel agent setting back while Claude Code's workflows still ran the agents. The switch turned in `/effort`'s own window is noticed too ([docs/agents.md](docs/agents.md#ultracode-and-workflows)).
+- With Node.js from Homebrew, the hooks and the `mode-code` command keep working after `brew upgrade`. They were tied to the folder of the version in use at install, which the upgrade removes; every shell command in Claude Code was then refused, with nothing that named the cure. Homebrew's own link is recorded now. If that has already happened to you, run the one-line installer again.
+- The reason of a refusal is on its first line. Claude Code now shows only that line until you open the rest, and it held no more than "Blocked by the safety belt:".
+- `mode-code measure` prices Opus 5.6, Sonnet 5.6 and Fable 5.2. Claude Code starts on the 5.6 models by default, and without a price their use counted for nothing. Sonnet 5.5's cache reads are priced at today's published rate, half of what was assumed.
+- What `mode-code measure` says was read again after a reset no longer counts what the conversation already held at its first call.
+- The answer summary names only what happened: a commit is no longer reported as "git commit/push" when nothing was pushed.
+- When Claude checks that you asked for a step in your own words, the answer it gets says what was checked and what still applies (project locks, other rules, outside content). Before, it said the step "goes on", and the belt could stop that same step seconds later.
+- The installer's screens fit a narrow terminal: lines break between words, and Mo is drawn whole or not at all. The same holds for what `mode-code update` and `mode-code uninstall` say.
+- `mode-code doctor` has no false warning after a first install: not about the `memory-note` skill, and not about a memory folder Claude Code has simply not made yet.
+- Claude is told at a session's start to answer in the language you write in. The plugin's own notes to it are in English, and a Turkish prompt had sometimes been answered in English.
+- A command whose output is cut short (`mode-code status | head`) goes on to its end quietly instead of printing an error.
+- In Turkish, a protected branch has one name everywhere ("korumalı dal").
+
+### Changed
+
+- The engine tests that play a Windows machine run on Windows only: Claude Code 2.1.354 refuses a path with a colon on Linux and macOS. The nightly check against the newest Claude Code now runs on both Linux and Windows.
+
 ## [1.3.2] - 2026-11-26
 
 Mode_Code with the newest Claude Code: the safety belt now also checks the commands a skill or slash command runs as it loads, another plugin's question stays with you, and a file the session may not look at is no longer taken for one it made. Checked against Claude Code 2.1.332.
@@ -395,7 +423,8 @@ The first public release: the safety belt, keywords, modes and flows, full auton
 - A session started in the home folder counted the user's own settings twice, as user and as project settings, and the doctor reported the safety-net hooks as duplicated.
 - The doctor called a hook program from an earlier build of the same version "changed after installation". The installation now records the program's fingerprint, so an earlier build and a change are told apart; an older hook matcher is named as such, with the tools it does not check.
 
-[Unreleased]: https://github.com/OzcanOrhanDemirci/Mode_Code/compare/v1.3.2...HEAD
+[Unreleased]: https://github.com/OzcanOrhanDemirci/Mode_Code/compare/v1.3.3...HEAD
+[1.3.3]: https://github.com/OzcanOrhanDemirci/Mode_Code/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/OzcanOrhanDemirci/Mode_Code/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/OzcanOrhanDemirci/Mode_Code/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/OzcanOrhanDemirci/Mode_Code/compare/v1.2.1...v1.3.0

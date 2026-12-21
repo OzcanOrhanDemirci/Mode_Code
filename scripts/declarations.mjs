@@ -20,11 +20,14 @@ export function installedClaude() {
 }
 
 /** The newest declaration file Claude Code `version` laid under `temp`; null where it laid none. */
-export function declarationsFor(version, temp = tmpdir()) {
-  const base = join(temp, 'claude', 'bundled-skills', version);
-  if (!existsSync(base)) return null;
-  const found = readdirSync(base)
-    .map((h) => join(base, h, 'plugin-authoring', 'types', 'claude-code.d.ts'))
+export function declarationsFor(version, temp = undefined) {
+  // On Linux and macOS its folder is /tmp/claude-<user id>, whatever the temporary folder of the account is.
+  const uid = process.getuid?.();
+  const roots = temp !== undefined || uid === undefined ? [join(temp ?? tmpdir(), 'claude')] : [join(tmpdir(), 'claude'), join('/tmp', `claude-${uid}`)];
+  const found = roots
+    .map((r) => join(r, 'bundled-skills', version))
+    .filter((base) => existsSync(base))
+    .flatMap((base) => readdirSync(base).map((h) => join(base, h, 'plugin-authoring', 'types', 'claude-code.d.ts')))
     .filter((p) => existsSync(p))
     .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
   return found[0] ?? null;

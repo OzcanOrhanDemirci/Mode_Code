@@ -31,7 +31,7 @@ import { appContext, type AppContext } from '../app/context.js';
 import { loadEvents, loadQuota, openIndex, scanPaths } from '../app/data.js';
 import { checkHealth, healthCounts, type FeatureHealth } from '../app/health.js';
 import { buildReport, reportLines } from '../app/report.js';
-import { columns, confirm, say as sayWrapped, terminalIO, typed } from './ask.js';
+import { beside, columns, confirm, say as sayWrapped, terminalIO, typed } from './ask.js';
 import { askInstall, installSummary, planLines, resultLines } from './install-ask.js';
 import { replay } from '../app/replay.js';
 import { newsFor } from '../core/news.js';
@@ -143,6 +143,9 @@ function memoryBySetting(cwd: string): Config['memory'] | null {
   return env.memoryDirFromSetting ? { ...cloneDefaults().memory, dirs: [env.memoryDir] } : null;
 }
 
+/** A path as the installation's screens show it: shortened to stay on one line of the terminal. */
+const show = (path: string, max = 70): string => shortPath(path, homedir(), Math.min(max, Math.max(24, columns() - 12)));
+
 export async function cmdInstall(a: Args): Promise<number> {
   const ctx = appContext();
   const plan = planInstall(ctx.layout);
@@ -175,7 +178,7 @@ export async function cmdInstall(a: Args): Promise<number> {
   // What changes, in what it means rather than in its parts; the paths, hooks and hook command are in --json.
   say(`  ${T(ctx, 'install.intro')}`);
   say();
-  for (const l of planLines(ctx.lang, plan.steps, shortPath(ctx.layout.root, homedir(), 70))) say(l);
+  for (const l of planLines(ctx.lang, plan.steps, show(ctx.layout.root))) say(l);
   say();
   for (const w of plan.warnings) say(yellow(`  ! ${T(ctx, w.key, w.params)}`));
   for (const b of plan.blockers) say(red(`  ✗ ${T(ctx, b.key, b.params)}`));
@@ -197,7 +200,6 @@ export async function cmdInstall(a: Args): Promise<number> {
   const firstTime = !plan.steps.find((s) => s.kind === 'config')?.done;
   const asking = firstTime && !flag(a, 'yes', 'y') && process.stdin.isTTY && !chosen.view;
   let memoryAsked = false;
-  const show = (dir: string) => shortPath(dir, homedir(), 70);
   if (asking) {
     const suggestion = readClaudeEnv(ctx.cwd).memoryDir;
     const asked = await askInstall(terminalIO(ctx.lang), {
@@ -214,7 +216,7 @@ export async function cmdInstall(a: Args): Promise<number> {
     const memory = memoryBySetting(ctx.cwd);
     if (memory) chosen.memory = memory;
   }
-  if (asking) for (const l of installSummary(chosen, { lang: ctx.lang, cli: CLI_NAME, show, memoryAsked, columns: columns() })) say(l);
+  if (asking) for (const l of installSummary(chosen, { lang: ctx.lang, cli: CLI_NAME, show: (dir) => show(dir), memoryAsked, columns: columns() })) say(l);
   const question = asking ? `  ${T(ctx, 'install.confirm')}` : T(ctx, 'install.confirm');
   if (!flag(a, 'yes', 'y') && !(await confirm(ctx.lang, bold(question), false))) {
     say(T(ctx, 'cli.cancelled'));
@@ -231,15 +233,14 @@ export async function cmdInstall(a: Args): Promise<number> {
     return 1;
   }
   // The one ending, the installer's too: Mo greets the new install, a still picture beside the first two lines, where
-  // the terminal draws colors.
+  // the terminal draws colors and is wide enough for both.
   const mo = colorOn() && ctx.config.modules.mascot ? ansiOf(mark2('done', STILL_AT.done), colorDepth()) : [];
   const ending = [
     green(bold(T(ctx, 'install.done', { app: APP_NAME, version: APP_VERSION }))),
     `  ${T(ctx, 'install.next', { claude: cyan('claude') })}`,
     `  ${T(ctx, 'install.next.center', { cmd: cyan(CLI_NAME) })}`,
   ];
-  const beside = mo[0] ? ' '.repeat(width(mo[0]) + 2) : '';
-  ending.forEach((l, i) => say(`${mo[i] ? `${mo[i]}  ` : beside}${l}`));
+  for (const l of beside(mo, ending, columns())) process.stdout.write(l + '\n');
   // An update: what changed since the version it replaced, once here (and once as the next session starts).
   const news = before && before !== APP_VERSION ? newsFor(before, APP_VERSION) : [];
   if (news.length) {
@@ -315,13 +316,13 @@ export async function cmdUninstall(a: Args): Promise<number> {
   say();
   say(T(ctx, m ? 'uninstall.intro' : 'uninstall.noManifest'));
   say(`  - ${T(ctx, 'uninstall.plugin')}`);
-  say(`  - ${T(ctx, 'uninstall.hooks', { file: shortPath(m?.settingsFile ?? '~/.claude/settings.json', homedir()) })}`);
+  say(`  - ${T(ctx, 'uninstall.hooks', { file: show(m?.settingsFile ?? '~/.claude/settings.json', 60) })}`);
   say(`  - ${T(ctx, 'uninstall.files')}`);
-  if (prog) say(`  - ${T(ctx, 'uninstall.program', { dir: shortPath(prog.home, homedir()), cmd: CLI_NAME })}`);
+  if (prog) say(`  - ${T(ctx, 'uninstall.program', { dir: show(prog.home, 60), cmd: CLI_NAME })}`);
   say(
     purge
-      ? red(`  - ${T(ctx, 'uninstall.purge', { dir: shortPath(ctx.layout.root, homedir()) })}`)
-      : dim(`  ${T(ctx, 'uninstall.keep', { dir: shortPath(ctx.layout.root, homedir()) })}`),
+      ? red(`  - ${T(ctx, 'uninstall.purge', { dir: show(ctx.layout.root, 60) })}`)
+      : dim(`  ${T(ctx, 'uninstall.keep', { dir: show(ctx.layout.root, 60) })}`),
   );
   if (flag(a, 'dry-run')) return 0;
   say();
@@ -351,9 +352,9 @@ export async function cmdUninstall(a: Args): Promise<number> {
 function programStepText(ctx: AppContext, s: ProgramStep, prog: ProgramReceipt): string {
   if (s.what === 'command')
     return s.kept
-      ? T(ctx, 'uninstall.step.commandKept', { file: shortPath(prog.command, homedir()) })
+      ? T(ctx, 'uninstall.step.commandKept', { file: show(prog.command, 60) })
       : T(ctx, s.later ? 'uninstall.step.commandLater' : 'uninstall.step.command', { cmd: CLI_NAME });
-  if (s.what === 'path') return s.kept ? T(ctx, 'uninstall.step.pathKept', { dir: shortPath(s.detail ?? '', homedir()) }) : T(ctx, 'uninstall.step.path');
+  if (s.what === 'path') return s.kept ? T(ctx, 'uninstall.step.pathKept', { dir: show(s.detail ?? '', 60) }) : T(ctx, 'uninstall.step.path');
   return T(ctx, s.later ? 'uninstall.step.programLater' : 'uninstall.step.program');
 }
 

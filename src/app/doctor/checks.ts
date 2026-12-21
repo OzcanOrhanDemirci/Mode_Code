@@ -302,7 +302,17 @@ const protectMemory: Check = (f) => {
   const id = 'protect.memory';
   if (!f.memoryDirs.length) return result(id, 'protection', false, 'info', m('doc.protect.memory.none'));
   const missing = f.memoryDirs.filter((d) => !d.exists);
-  if (missing.length) return result(id, 'protection', false, 'warn', m('doc.protect.memory.missing', { path: missing[0]!.path }));
+  if (missing.length) {
+    // Claude Code makes its own memory folder when it first writes there: until then nothing is wrong.
+    const own = `${f.claudeDir}/projects/`.replace(/\\/g, '/').toLowerCase();
+    const lost = missing.find((d) => {
+      const at = d.path.replace(/\\/g, '/').toLowerCase();
+      return !(at.startsWith(own) && /^[^/]+\/memory\/?$/.test(at.slice(own.length)));
+    });
+    return lost
+      ? result(id, 'protection', false, 'warn', m('doc.protect.memory.missing', { path: lost.path }))
+      : result(id, 'protection', false, 'info', m('doc.protect.memory.notYet', { path: missing[0]!.path }));
+  }
   const noGit = f.memoryDirs.filter((d) => !d.isRepo);
   if (noGit.length) return result(id, 'protection', false, 'info', m('doc.protect.memory.noGit', { n: f.memoryDirs.length }));
   return result(id, 'protection', false, 'ok', m('doc.protect.memory.ok', { n: f.memoryDirs.length }));

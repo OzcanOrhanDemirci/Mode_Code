@@ -71,10 +71,17 @@ jobs:
       - run: npm run test:rename
 
   claude-code-latest:
-    name: newest Claude Code · mod engine tests
+    name: newest Claude Code · mod engine tests · ${{ matrix.os }}
     # Once a day: the Sunday mutation run is a second run of this workflow.
     if: ${{ github.event.schedule != '41 4 * * 0' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    # Windows too: the tests that play a Windows machine run only there (test/mod/host.ts). One at a time, so two red
+    # jobs of a night comment on one issue instead of each opening its own.
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     permissions:
       contents: read
       issues: write
@@ -92,12 +99,13 @@ jobs:
       # A red night is an issue with the claude-code-compat label (one, commented on while it stays open), so a
       # Claude Code release that breaks the plugin is seen in the repository, not only in a mail.
       - if: ${{ failure() }}
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           v="$(claude --version 2>/dev/null | head -n 1 || true)"
-          body="The nightly run $RUN_URL failed against Claude Code ${v:-(version unknown)}: npm run test:mod. Check with node scripts/claude-compat.mjs."
+          body="The nightly run $RUN_URL failed on $RUNNER_OS against Claude Code ${v:-(version unknown)}: npm run test:mod. Check with node scripts/claude-compat.mjs."
           open="$(gh issue list --label claude-code-compat --state open --json number --jq '.[0].number // empty' || true)"
           if [ -n "$open" ]; then
             gh issue comment "$open" --body "$body"

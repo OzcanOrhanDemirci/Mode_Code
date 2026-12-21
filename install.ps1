@@ -4,7 +4,7 @@
 #
 #   irm https://raw.githubusercontent.com/OzcanOrhanDemirci/Mode_Code/main/install.ps1 | iex
 #
-# With options:  & ([scriptblock]::Create((irm <the address above>))) -Yes -Version 1.3.2
+# With options:  & ([scriptblock]::Create((irm <the address above>))) -Yes -Version 1.3.3
 #
 # What it does, in this order, and nothing else:
 #   1. Finds Node.js 22.13 or newer on your PATH. Without one it downloads the official Node.js 24 build
@@ -79,10 +79,35 @@ param(
     return [regex]::Replace($tr, '\\u(00e7|00c7|011f|011e|0131|0130|00f6|00d6|015f|015e|00fc|00dc|00e2|00ee)', { param($m) [string][char][Convert]::ToInt32($m.Groups[1].Value, 16) })
   }
 
+  # The columns the window shows; 0 where output is no window (a log keeps whole lines).
+  function Get-ScreenWidth {
+    if ([Console]::IsOutputRedirected) { return 0 }
+    try { return [Console]::WindowWidth } catch { return 0 }
+  }
+  # Format-Text <text>: wrapped to the window at its words, each further line starting where the first one's words do
+  # (after an indent, a mark or an option's name). A word longer than a line (an address, a path) goes out whole, and
+  # a command to type stays on one line: its space is a null while the lines are laid out.
+  function Format-Text([string]$text) {
+    $cols = Get-ScreenWidth
+    $text = $text -replace "$App (install|uninstall)", "$App`0`$1"
+    if ($cols -gt 0 -and $text.Length -ge $cols) {
+      $lead = [regex]::Match($text, '^ *(?:[!\u2713\u2717] |-\w+(?: <v>)? {2,})?').Value
+      $line = $lead
+      $lines = @()
+      foreach ($word in $text.Substring($lead.Length).Split(' ')) {
+        if ($line.Length -gt $lead.Length -and $line.Length + 1 + $word.Length -ge $cols) { $lines += $line; $line = ' ' * $lead.Length }
+        if ($line.Length -gt $lead.Length) { $line += ' ' }
+        $line += $word
+      }
+      $text = ($lines + $line) -join "`n"
+    }
+    return $text.Replace("`0", ' ')
+  }
   function Out-Line([string]$text, [string]$color) {
+    $text = Format-Text $text
     if ($color -and -not $S.NoColor) { Write-Host $text -ForegroundColor $color } else { Write-Host $text }
   }
-  function Say([string]$text = '') { Write-Host $text }
+  function Say([string]$text = '') { Write-Host (Format-Text $text) }
   # Busy <text>: what is under way, on a line the next Ok writes over in a terminal; a log gets it as a line.
   function Busy([string]$text) {
     # A log may not take the ellipsis in its code page: three dots there.
@@ -109,10 +134,11 @@ param(
   function AskNo([string]$question) {
     if ($InstallClaude) { return $true }
     if (-not $S.Interactive) { return $false }
+    $hint = T '[y/n, Enter = no]' "[e/h, Enter = hay\u0131r]"
+    $asked = Format-Text ("$question " + $hint.Replace(' ', "`0"))
     while ($true) {
-      Write-Host "$question " -NoNewline
-      if ($S.NoColor) { Write-Host (T '[y/n, Enter = no] ' "[e/h, Enter = hay\u0131r] ") -NoNewline }
-      else { Write-Host (T '[y/n, Enter = no] ' "[e/h, Enter = hay\u0131r] ") -ForegroundColor DarkGray -NoNewline }
+      Write-Host $asked.Substring(0, $asked.Length - $hint.Length) -NoNewline
+      if ($S.NoColor) { Write-Host "$hint " -NoNewline } else { Write-Host "$hint " -ForegroundColor DarkGray -NoNewline }
       # Lowered without the culture's rules: in Turkish ones HAYIR would not lower to hayir.
       $answer = ([string](Read-Host)).Trim().ToLowerInvariant()
       if ($answer -cmatch '^(|n|no|h|hayir|hay\u0131r)$') { return $false }
@@ -435,7 +461,7 @@ param(
     $said = Invoke-Native $shell @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'irm https://claude.ai/install.ps1 | iex') 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) {
       Close-Busy -Keep
-      Say $said.TrimEnd()
+      Write-Host $said.TrimEnd()
       Fail (T "Anthropic's installer did not finish." "Anthropic'in kurulum beti\u011fi tamamlanmad\u0131.")
     }
     if (-not (Find-Claude)) { Close-Busy -Keep; return $false }
@@ -479,7 +505,7 @@ param(
     if ($Help) {
       Say "$Name installer for Windows: https://github.com/$Repo#install"
       Say ''
-      Say "  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/$Repo/main/install.ps1))) [options]"
+      Write-Host "  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/$Repo/main/install.ps1))) [options]"
       Say ''
       Say '  -Yes            answer yes to every question (for scripts: nothing is asked)'
       Say "  -InstallClaude  install Claude Code too when it is missing (Anthropic's installer; -Yes alone does not)"
@@ -492,7 +518,7 @@ param(
     }
     if ([Environment]::OSVersion.Platform -ne 'Win32NT') {
       Say (T 'On macOS and Linux, run this in a terminal instead:' "macOS ve Linux'ta bunun yerine bir terminalde \u015funu \u00e7al\u0131\u015ft\u0131r:")
-      Say "  curl -fsSL https://raw.githubusercontent.com/$Repo/main/install.sh | sh"
+      Write-Host "  curl -fsSL https://raw.githubusercontent.com/$Repo/main/install.sh | sh"
       $S.Code = 1
       return
     }

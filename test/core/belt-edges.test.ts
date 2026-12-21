@@ -69,11 +69,11 @@ test('the words of a decision: head and tail per verdict, and the repeat count o
   const ask = decide([{ rule: 'git.clean', verdict: 'ask', reason: 'R2' }], [], { config: {} });
   const warn = decide([{ rule: 'git.discard-work', verdict: 'warn', reason: 'R3' }], [], { config: {}, level: 'auto' });
   const d = decisionText(deny, { lang: 'en' });
-  assert.match(d, /^🛡 Blocked by the safety belt:\n• R1 \[self\.tool-files\]\n/);
+  assert.match(d, /^🛡 Blocked by the safety belt: R1 \[self\.tool-files\]\n/);
   assert.match(d, /Do not work around this/);
   assert.match(decisionText(ask, { lang: 'en' }), /R2 \[git\.clean\]/);
   assert.notEqual(decisionText(ask, { lang: 'en' }).split('\n')[0], d.split('\n')[0]);
-  assert.equal(decisionText(warn, { lang: 'en' }).split('\n').length, 2, 'a note has no tail');
+  assert.equal(decisionText(warn, { lang: 'en' }).split('\n').length, 1, 'a note has no tail');
   assert.equal(decisionText(deny, { lang: 'en' }, { repeatCount: 1 }), d, 'once is not a repeat');
   assert.match(decisionText(deny, { lang: 'en' }, { repeatCount: 2 }), /2/);
   assert.match(decisionText(deny, { lang: 'tr' }), /Emniyet kemeri/);
@@ -129,9 +129,9 @@ test('a home folder reached through a link: its shell profiles are still profile
 test('the heads of a decision are exact for each verdict', () => {
   const one = (verdict: 'deny' | 'ask' | 'warn') =>
     decisionText(decide([{ rule: 'git.clean', verdict, reason: 'R' }], [], { config: { verdicts: { 'git.clean': verdict } } }), { lang: 'en' }).split('\n')[0];
-  assert.equal(one('deny'), '🛡 Blocked by the safety belt:');
-  assert.equal(one('ask'), '🛡 The safety belt asks for confirmation:');
-  assert.equal(one('warn'), '🛡 Safety belt note:');
+  assert.equal(one('deny'), '🛡 Blocked by the safety belt: R [git.clean]');
+  assert.equal(one('ask'), '🛡 The safety belt asks for confirmation: R [git.clean]');
+  assert.equal(one('warn'), '🛡 Safety belt note: R [git.clean]');
 });
 
 test('path forms at their boundaries', () => {

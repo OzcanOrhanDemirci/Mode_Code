@@ -36,11 +36,15 @@ import {
   onPersonPrompt,
   rowsFor,
   setMode,
+  ultracodeNow,
+  ultracodeSaid,
+  ultracodeTyped,
   withStarted,
   type AgentKind,
   type AgentMode,
   type AgentRow,
   type AgentsSettings,
+  type Ultracode,
 } from '../core/agents.js';
 import { APP_ID, APP_NAME, APP_VERSION, CLI_NAME, DATA_DIR_NAME, PLUGIN_NAME } from '../core/app.js';
 import { parseConfig, serializeConfig, setConfigValue, type Config } from '../core/config.js';
@@ -65,7 +69,7 @@ import { levelOf, RULE_IDS } from '../core/belt/rules.js';
 import { promisedIn } from '../core/manual.js';
 import type { RuleId } from '../core/belt/types.js';
 import { claudeHost } from './kit-host.js';
-import { decide, evaluateToolCall, decisionText, mergeDecisions } from '../core/belt/evaluate.js';
+import { decide, evaluateToolCall, decisionText, headed, mergeDecisions } from '../core/belt/evaluate.js';
 import { taintedAct, taintMatters, taintSource, withoutInvisible } from '../core/taint.js';
 import { githubHostsPath, githubUserIn } from '../core/belt/gh-repo.js';
 import {
@@ -358,8 +362,7 @@ interface Ctx {
    * file, and what it read again before its first change (the measure of a reset's cost).
    */
   carried: { prompt: string | null; note: string | null; read: { before: number; first: number | null; calls: number } | null } | null;
-  /** Ultracode, as the person set it with /effort (null: not this session), the settings say, or their prompt asks. */
-  ultracode: { command: boolean | null; settings: boolean; prompt: boolean };
+  ultracode: Ultracode;
   /** Agents at work now that count toward a free mode's N, for the strip. */
   agentsRunning: number;
   /** Notes the session's start found for the model (a changed MCP tool), told with the person's first prompt. */
@@ -659,7 +662,7 @@ async function load($: $): Promise<Ctx> {
     lastResetAt: 0,
     resets: 0,
     carried: null,
-    ultracode: { command: null, settings: false, prompt: false },
+    ultracode: { command: null, settings: false, prompt: false, apart: false },
     agentsRunning: 0,
     startNotes: [],
     packsOn: new Set(),
@@ -2045,8 +2048,9 @@ async function onToolCall($: $, e: In<'tool.call'>, next: Nx<'tool.call'>): Out<
     const answer = await askPerson($, c, tool, d);
     await logEvent($, c, { kind: 'belt', tool, verdict: 'ask', answer, rules, reasons: d.findings.map((f) => maskSecrets(f.reason)) });
     if (answer !== 'allow') {
-      const reasons = d.findings.filter((f) => f.verdict === 'ask').map((f) => `• ${f.reason} [${f.rule}]`);
-      return { deny: [tIn(c.lang, answer === 'none' ? 'belt.head.noOne' : 'belt.head.declined'), ...reasons, tIn(c.lang, 'belt.tail.deny')].join('\n') };
+      const head = tIn(c.lang, answer === 'none' ? 'belt.head.noOne' : 'belt.head.declined');
+      const asked = d.findings.filter((f) => f.verdict === 'ask');
+      return { deny: [...headed(head, asked), tIn(c.lang, 'belt.tail.deny')].join('\n') };
     }
     if (typeof tool_use_id === 'string') {
       c.state = addApproval(c.state, { toolUseId: tool_use_id, at: await $.clock.now(), rules });
@@ -2094,11 +2098,14 @@ async function onToolCall($: $, e: In<'tool.call'>, next: Nx<'tool.call'>): Out<
     if (made.length) await saveProv($, c, (p) => withMade(p, made));
   }
   if (ran && e.agentId === undefined && c.carried?.read) await measureReread($, c, tool, input);
+  const dialect = shellOf(tool);
   if (ran && e.agentId === undefined) {
-    c.turn.uses.push({ name: tool, input });
+    const text = result.text ?? (typeof result.result === 'string' ? result.result : '');
+    const use: ToolUse = { name: tool, input, ...(dialect ? { shellResult: { ok: result.isError !== true, text } } : {}) };
+    c.turn.uses.push(use);
     // The turn's first change is kept at once: a session whose window is shut mid-turn still owes its note.
     if (!c.turn.changed) {
-      const acts = classifyTurn([{ name: tool, input }], classifyEnvFor(c, cwd));
+      const acts = classifyTurn([use], classifyEnvFor(c, cwd));
       if (acts.files + acts.shell + acts.settings > 0) await keepChange($, c);
     }
   }
@@ -2108,7 +2115,6 @@ async function onToolCall($: $, e: In<'tool.call'>, next: Nx<'tool.call'>): Out<
     await refreshStatus($, c);
   }
   // In a restricted mode a command judged "only reads" ran: does Claude Code's own check agree? A gap is recorded.
-  const dialect = shellOf(tool);
   if (dialect && guard && isRestricted(guard.mode) && ran && !result.isError && !result.isReadOnly) {
     const effects = commandEffects(String(input.command ?? ''), dialect, { ...pathEnv(c, cwd), env: c.env }).effects;
     if (strongest(effects) === 'read' && effects.length)
@@ -3713,8 +3719,9 @@ const HANDOFF_TOOL_DEF = {
 
 /**
  * Full autonomy's clear request (the approved table's "net istek"): Claude quotes the person's sentence word for word
- * with the target it names; code finds the sentence in what they typed (pastes aside) and the target in it. Checked,
- * the step on that target goes on in full autonomy with a note, until the person's next prompt.
+ * with the target it names; code finds the sentence in what they typed (pastes aside) and the target in it.
+ * The tool sees no proposed call. The belt checks the actual action, repository and source of its inputs
+ * later, and only eligible full-autonomy rules can use the recorded request.
  */
 const REQUEST_TOOL_DEF = {
   name: 'request',
@@ -3740,7 +3747,7 @@ async function onRequestTool($: $, e: any): Promise<any> {
   if (check !== 'ok') return { result: tIn(c.lang, `mod.request.${check}` as MessageKey, { target: truncate(target, 80) }) };
   await saveProv($, c, (p) => withGrant(p, { target, quote, at: Date.now() }));
   await logEvent($, c, { kind: 'request', target: truncate(maskSecrets(target), 120), quote: truncate(maskSecrets(quote), 300) });
-  return { result: tIn(c.lang, 'mod.request.ok', { target: truncate(target, 80) }) };
+  return { result: tIn(c.lang, c.state.interaction === 'full' ? 'mod.request.ok' : 'mod.request.inactive', { target: truncate(target, 80) }) };
 }
 
 async function registerHandoffTool($: $): Promise<void> {
@@ -4487,7 +4494,7 @@ const AT_WORK = new Set(['pending', 'running', 'waiting']);
 
 /** Ultracode is on: the person's last /effort, else the settings; or the word in their prompt, for that request. */
 function ultracodeOn(c: Ctx): boolean {
-  return (c.ultracode.command ?? c.ultracode.settings) || c.ultracode.prompt;
+  return ultracodeNow(c.ultracode);
 }
 
 /** Ultracode's state into the session's: while on, the agent mode stands aside; when it ends, the setting is back. */
@@ -4506,6 +4513,7 @@ async function readUltracodeSetting($: $, c: Ctx): Promise<void> {
   try {
     const s = await $.settings.read();
     c.ultracode.settings = s.ultracode === true || s.effortLevel === 'ultracode';
+    if (s.ultracode === true) c.ultracode.apart = true;
   } catch {
     /* unknown: the commands and the prompt still tell */
   }
@@ -5754,17 +5762,31 @@ export function register(on: On): void {
     const r = await next(e);
     try {
       const c = await ctxOf($);
-      const a = String(e.args ?? '')
-        .trim()
-        .toLowerCase();
-      if (/^ultracode(?:\s+on)?$/.test(a)) c.ultracode.command = true;
-      else if (/^ultracode\s+off$/.test(a) || /^(?:low|medium|high|xhigh|max|auto)$/.test(a)) c.ultracode.command = false;
+      c.ultracode = ultracodeTyped(c.ultracode, String(e.args ?? ''));
       await syncUltracode($, c);
     } catch {
       /* the next prompt reads the settings again */
     }
     return r;
   });
+  // What /effort answered, as the conversation keeps it: `command.run` returns no text for it. It tells the switch turned
+  // in /effort's own window too, where nothing was typed, and that ultracode is a switch apart from the level.
+  on('session.append', { door: 'command' }, async ($, e, next) => {
+    const r = await next(e);
+    try {
+      if (e.agentId !== undefined) return r;
+      const content = e.message.content;
+      const text = typeof content === 'string' ? content : content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+      const c = await ctxOf($);
+      const said = ultracodeSaid(c.ultracode, text);
+      if (said === c.ultracode) return r;
+      c.ultracode = said;
+      await syncUltracode($, c);
+    } catch {
+      /* the command typed tells what it can */
+    }
+    return r;
+  }).catch(($, e, next) => next(e));
   // The main loop's turn while it runs: Claude is working, and /00 asks before it stops that work.
   on('turn.start', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e);

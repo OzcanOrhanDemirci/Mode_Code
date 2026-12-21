@@ -181,7 +181,7 @@ test('the strictest act leads a decision: a stop before a call left to the perso
 test('the words: a call left to the person carries its command, every character shown; full autonomy is told to go on; a stop hands nothing over', () => {
   const left = decide([{ rule: 'git.clean', verdict: 'allow', reason: 'R1' }], [], { config: {}, level: 'full' });
   const text = decisionText(left, { lang: 'en', level: 'full' }, { command: 'git clean -fdx\u200B' });
-  assert.match(text, /^🛡 Blocked by the safety belt:\n• R1 \[git\.clean\]\n/);
+  assert.match(text, /^🛡 Blocked by the safety belt: R1 \[git\.clean\]\n/);
   assert.match(text, /For the user, exactly as it would run: ! git clean -fdx<U\+200B>/);
   assert.match(text, /Full autonomy asks nobody: leave this step for the user, go on with the rest of the task/);
   // In Manual a call left to the person is said the same way, without the full-autonomy line.

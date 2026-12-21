@@ -200,6 +200,7 @@ test("the session's first note: what changes behaviour ahead of an event, the pa
     full,
     /Tool packs exist for Flutter and Dart, Firebase, app stores, browser testing, documents \(Typst\), TypeScript and Python code intelligence, 3D models \(OpenSCAD\), audio and video \(ffmpeg\)/,
   );
+  assert.match(full, /answer in the language the person writes in/, 'the notes are English, the answer need not be');
   const bare = introNote({ packs: false, modes: false });
   assert.ok(!/Tool packs|mode and the way of working/.test(bare));
   assert.ok(!/[—–]/.test(full));

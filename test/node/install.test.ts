@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { hookGroups, isOurHook, withOurHooks, withoutOurHooks, withoutOurRecords } from '../../src/node/install.js';
+import { cloneDefaults } from '../../src/core/config.js';
+import { layout } from '../../src/core/layout.js';
+import { applyInstall, hookGroups, isOurHook, planInstall, stableNodePath, withOurHooks, withoutOurHooks, withoutOurRecords } from '../../src/node/install.js';
 import { built, cli, world } from '../helpers/proc.js';
 
 test("the plugin's records leave with it, and the two plugin keys when nothing else is in them", () => {
@@ -67,6 +69,46 @@ test('the skill command hook starts at Claude Code 2.1.332 and uses the same blo
   };
   for (const version of ['2.1.331', '2.1.332-rc.1', null, 'unknown']) assert.deepEqual(hookGroups(NODE, hook, version), groups);
   for (const version of ['2.1.332', '2.2.0']) assert.deepEqual(hookGroups(NODE, hook, version), { ...groups, ...extra });
+});
+
+test('the first install stages memory-note before the plugin install, and retry and update use the right settings', (t) => {
+  if (!built()) return t.skip('needs the build: npm run build');
+  const w = world({ claude: { version: '2.1.332' } });
+  try {
+    const l = layout(w.data);
+    const plan = planInstall(l, { claude: '2.1.332', claudeDir: w.claudeDir, env: w.env });
+    const skill = join(l.pluginDir, 'skills', 'memory-note', 'SKILL.md');
+    const memory = { ...cloneDefaults().memory, dirs: [w.root] };
+    const snapshots: boolean[] = [];
+    const apply = (config: { memory?: typeof memory }, fail = false) =>
+      applyInstall(l, plan, {
+        config,
+        runner: {
+          version: () => plan.claude,
+          run(args) {
+            if (args[1] === 'install' || args[1] === 'update') snapshots.push(existsSync(skill));
+            if (fail) return { status: 1, stdout: '', stderr: 'test install failed' };
+            if (args[1] === 'list') {
+              return { status: 0, stdout: JSON.stringify([{ id: 'mode-code@mode-code-local', version: '1.0.0', enabled: true }]), stderr: '' };
+            }
+            return { status: 0, stdout: 'installed', stderr: '' };
+          },
+        },
+      });
+    assert.equal(apply({ memory }, true).ok, false);
+    assert.equal(existsSync(l.config), false);
+    const first = apply({ memory });
+    assert.equal(first.ok, true, JSON.stringify(first.steps));
+    assert.equal(first.manifest?.createdConfig, true);
+    const doctor = cli(w, ['doctor', '--quick', '--json'], { dist: true }).json?.checks.find((c: { id: string }) => c.id === 'install.skills');
+    assert.equal(doctor?.status, 'ok');
+    const again = apply({ memory: cloneDefaults().memory });
+    assert.equal(again.ok, true, JSON.stringify(again.steps));
+    assert.equal(again.manifest?.createdConfig, false);
+    assert.deepEqual(snapshots, [true, true, true, true, true]);
+  } finally {
+    w.done();
+  }
 });
 
 test('the doctor notices the missing skill check after a Claude Code upgrade, and reinstall adds it', (t) => {
@@ -164,4 +206,26 @@ test('the doctor notices the missing skill check after a Claude Code upgrade, an
   } finally {
     w.done();
   }
+});
+
+test("the hooks' Node.js: a shell's own link is resolved; Homebrew's link is kept, as its versioned folder goes with the next upgrade", () => {
+  const links: Record<string, string> = {
+    '/run/fnm_multishells/1/bin/node': '/home/ada/.fnm/v24.1.0/bin/node',
+    '/opt/homebrew/bin/node': '/opt/homebrew/Cellar/node@24/24.24.0/bin/node',
+    '/opt/homebrew/opt/node@24/bin/node': '/opt/homebrew/Cellar/node@24/24.24.0/bin/node',
+    '/usr/local/opt/node/bin/node': '/usr/local/Cellar/node/25.1.0/bin/node',
+    '/usr/local/Cellar/node/24.9.0/bin/node': '/usr/local/Cellar/node/24.9.0/bin/node',
+    '/x/Cellar/node/1.0.0/bin/node': '/x/Cellar/node/1.0.0/bin/node',
+  };
+  const real = (p: string) => {
+    const at = links[p];
+    if (!at) throw new Error(`ENOENT ${p}`);
+    return at;
+  };
+  assert.equal(stableNodePath('/run/fnm_multishells/1/bin/node', real), '/home/ada/.fnm/v24.1.0/bin/node');
+  assert.equal(stableNodePath('/opt/homebrew/bin/node', real), '/opt/homebrew/opt/node@24/bin/node');
+  // The link leads to another version than the one running, or there is none: the file that runs now is kept.
+  assert.equal(stableNodePath('/usr/local/Cellar/node/24.9.0/bin/node', real), '/usr/local/Cellar/node/24.9.0/bin/node');
+  assert.equal(stableNodePath('/x/Cellar/node/1.0.0/bin/node', real), '/x/Cellar/node/1.0.0/bin/node');
+  assert.equal(stableNodePath('/gone/node', real), '/gone/node');
 });

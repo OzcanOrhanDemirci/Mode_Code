@@ -5,6 +5,7 @@
  * long work. The world beneath is in memory (see world.ts).
  */
 import { test, expect, mock } from 'claude-code/testing';
+import { testAsWindows } from './host.ts';
 import { DATA, PROJECT, SESSION, WIN, world } from './world.ts';
 
 const PROJECTS = { projects: [{ id: 'mode-code', names: ['terminal'] }] };
@@ -101,7 +102,7 @@ test('another session in the folder is said while it runs; one that ended, or wh
   expect(w.ran.filter((a) => a[0] === 'ps' && a[4] === '222').length).toBe(1);
 });
 
-test('on Windows a process number handed to another program is a session gone; a lookup that fails keeps it', async ($, on) => {
+testAsWindows('on Windows a process number handed to another program is a session gone; a lookup that fails keeps it', async ($, on) => {
   const rows: Record<string, string> = { '111': '"claude.exe","111","Console","1","500 K"', '333': '"notepad.exe","333","Console","1","9 K"' };
   let fails = false;
   const w = world(on, {
@@ -259,4 +260,24 @@ test('the answer summary is drawn under the answer just finished, on every surfa
     props: { text: 'Something else.', isFirstOfReply: true },
   } as any);
   expect((await other.find({ type: 'Text' }))?.text).toBe('Something else.');
+});
+
+test('the answer summary names a commit that was made, and no push that moved nothing', async ($, on) => {
+  const Bash = (e: any) => ({ result: '', text: e.command === 'git push' ? 'Everything up-to-date' : '[main 12231ed] kit' });
+  world(on, { config: { footer: { mode: 'draw' } }, results: { Bash }, answer: 'allow' });
+  on('turn.complete', (_$: any, e: any) => ({ text: e.answer }));
+  on('ui.render', { component: 'AssistantMessage' }, ($: any, e: any) => {
+    const { Text } = $.ui.resolve(e);
+    return h(Text, null, e.props.text) as any;
+  });
+  await $.tool.call({ tool: 'Bash', command: 'git commit -m kit' } as any);
+  await $.tool.call({ tool: 'Bash', command: 'git push' } as any);
+  await $.turn.complete({ answer: 'Saved.', durationMs: 5, isAborted: false, turnId: 't1', reason: 'answer' } as any);
+  const ui: any = await $.ui.mount({
+    plugin: 'mode-code',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    props: { text: 'Saved.', isFirstOfReply: true },
+  } as any);
+  expect((await ui.find({ type: 'Text' }))?.text).toMatch(/Changes made: Yes \(git commit\)/);
 });

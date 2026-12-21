@@ -66,7 +66,7 @@ export const TEMPLATES: readonly Template[] = [
     name: { en: 'Main only through pull requests', tr: 'Ana dal yalnız PR ile' },
     description: {
       en: 'The protected branches of this repository change only through pull requests.',
-      tr: 'Bu deponun korunan dalları yalnız pull request ile değişir.',
+      tr: 'Bu deponun korumalı dalları yalnız pull request ile değişir.',
     },
     rules: {
       en: ['Never push to the main branch directly; open a pull request.'],

@@ -95,10 +95,12 @@ export function mergeDecisions(a: BeltDecision, b: BeltDecision): BeltDecision {
  * so it is written in their language: what was blocked, why, and that it must not be worked around. A call left
  * to the person carries the command exactly as it would run (`command`, a shell command), every character shown;
  * in full autonomy Claude is told to leave it and go on. A call stopped outright is handed to nobody.
+ *
+ * The first line carries the first reason: from Claude Code 2.1.354 on it is all the person sees of a refusal
+ * unless they open the rest.
  */
 export function decisionText(d: BeltDecision, ctx: Pick<BeltContext, 'lang' | 'level'>, opts: { repeatCount?: number; command?: string | null } = {}): string {
   const shown = d.findings.filter((f) => f.verdict === d.verdict);
-  const lines = shown.map((f) => `• ${f.reason} [${f.rule}]`);
   const head = tIn(ctx.lang, d.verdict === 'deny' ? 'belt.head.deny' : d.verdict === 'ask' ? 'belt.head.ask' : 'belt.head.warn');
   const stopped = d.verdict === 'deny' && shown.some((f) => f.act === 'stop');
   const tails =
@@ -117,5 +119,11 @@ export function decisionText(d: BeltDecision, ctx: Pick<BeltContext, 'lang' | 'l
               ctx.level === 'full' ? tIn(ctx.lang, 'belt.tail.full') : '',
             ];
   const repeat = opts.repeatCount && opts.repeatCount > 1 ? tIn(ctx.lang, 'belt.tail.repeat', { n: opts.repeatCount }) : '';
-  return [head, ...lines, ...tails, repeat].filter(Boolean).join('\n');
+  return [...headed(head, shown), ...tails, repeat].filter(Boolean).join('\n');
+}
+
+/** A refusal's or a question's opening: the head with the first reason on its line, then the other reasons. */
+export function headed(head: string, findings: readonly { reason: string; rule: string }[]): string[] {
+  const [first, ...rest] = findings.map((f) => `${f.reason} [${f.rule}]`);
+  return [first ? `${head} ${first}` : head, ...rest.map((x) => `• ${x}`)];
 }

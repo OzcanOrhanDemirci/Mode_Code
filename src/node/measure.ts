@@ -161,9 +161,12 @@ export function measure(o: {
   const tasks = tasksOf(kept, boundaries, uses, results);
   // A reset's conversation begins with the task it started: what it read again goes on that task.
   const resets = resetsOf(events).filter((r) => r.at >= since && kept.some((c) => c.session === r.session));
+  const rereads: number[] = [];
   for (const r of resets) {
+    const reread = r.ready === null || r.first === null ? null : r.ready - r.first;
+    if (reread !== null) rereads.push(reread);
     const t = tasks.find((x) => x.session === r.session);
-    if (t) t.traces.reset = { before: r.before, ready: r.ready };
+    if (t) t.traces.reset = { before: r.before, ready: r.ready, reread };
   }
   const savings = resets.map((r) => resetSaving(r, kept)).filter((x): x is number => x !== null);
   // How the committed work held: a later fix or revert of what each closed task committed.
@@ -214,7 +217,7 @@ export function measure(o: {
     unusedServers: [...new Set(o.servers ?? [])].filter((s) => !Object.hasOwn(used, s.replace(/[^A-Za-z0-9_-]/g, '_'))).sort(),
     resets: {
       count: resets.length,
-      reread: median(resets.map((r) => r.ready).filter((x): x is number => x !== null)),
+      reread: median(rereads),
       saved: savings.length ? savings.reduce((n, x) => n + x, 0) : null,
     },
     held: {
