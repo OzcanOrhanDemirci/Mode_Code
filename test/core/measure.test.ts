@@ -85,6 +85,11 @@ test('prices: the model rows, longer ids, and none for an unknown model', () => 
   assert.equal(priceOf('claude-opus-5-5')?.input, 4);
   assert.equal(priceOf('claude-sonnet-5-5-20261001')?.output, 10);
   assert.equal(priceOf('claude-opus-5-5[1m]')?.read, 0.2);
+  // The models of 2026-12: Claude Code starts on the 5.6 ones, and without a row their use had no price.
+  assert.deepEqual(priceOf('claude-opus-5-6[1m]'), { input: 4, output: 20, read: 0.2 });
+  assert.deepEqual(priceOf('claude-sonnet-5-6'), { input: 2, output: 10, read: 0.1 });
+  assert.deepEqual(priceOf('claude-fable-5-2'), { input: 8, output: 40, read: 0.2 });
+  assert.equal(priceOf('claude-sonnet-5-5')?.read, 0.1);
   assert.equal(priceOf('gpt-x'), null);
   assert.equal(priceOf(''), null);
 });
