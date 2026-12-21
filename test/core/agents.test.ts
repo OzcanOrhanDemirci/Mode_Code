@@ -18,6 +18,9 @@ import {
   reminderDue,
   reminderNote,
   rowsFor,
+  ultracodeNow,
+  ultracodeSaid,
+  ultracodeTyped,
   setMode,
   stripAgents,
   withStarted,
@@ -254,4 +257,24 @@ test('the state as a file holds it: what is broken falls back, what is right is 
   assert.equal(parseAgents({ untold: 'set' }).untold, 'set');
   assert.equal(parseAgents({ batch: { at: 1, started: [] } }).batch?.sealed, false);
   assert.equal(parseRow({ task: 'x'.repeat(5000) }).task.length, 4000);
+});
+
+test('ultracode: beside the effort level a level leaves it on, and what /effort answered counts, typed or not', () => {
+  const out = (text: string) => `<local-command-stdout>${text}</local-command-stdout>`;
+  const off = { command: null, settings: false, prompt: false, apart: false };
+  // Claude Code 2.1.354's own answers, as a live session kept them.
+  let u = ultracodeSaid(ultracodeTyped(off, 'ultracode'), out('Ultracode on (this session only): dynamic workflows on every task. Effort stays xhigh.'));
+  assert.ok(ultracodeNow(u) && u.apart);
+  u = ultracodeSaid(ultracodeTyped(u, 'high'), out('Set effort level to high (saved as your default for new sessions): Comprehensive implementation'));
+  assert.ok(ultracodeNow(u));
+  // The switch turned in /effort's window: nothing typed, only the answer.
+  u = ultracodeSaid(ultracodeTyped(u, ''), out('Ultracode off. Effort stays high.'));
+  assert.ok(!ultracodeNow(u));
+  u = ultracodeSaid(ultracodeTyped(u, ''), out('Ultracode on (this session only): dynamic workflows on every task. Effort stays high.'));
+  assert.ok(ultracodeNow(u));
+  assert.ok(!ultracodeNow(ultracodeTyped(u, 'ultracode off')));
+  // Where it was a level among the others, another level ends it.
+  assert.ok(!ultracodeNow(ultracodeTyped(ultracodeTyped(off, 'ultracode'), 'High')));
+  // A row that only speaks of it, or another command's, says nothing.
+  for (const row of ['Ultracode on', out('See: Ultracode on'), out('ok')]) assert.equal(ultracodeSaid(u, row), u);
 });

@@ -36,11 +36,15 @@ import {
   onPersonPrompt,
   rowsFor,
   setMode,
+  ultracodeNow,
+  ultracodeSaid,
+  ultracodeTyped,
   withStarted,
   type AgentKind,
   type AgentMode,
   type AgentRow,
   type AgentsSettings,
+  type Ultracode,
 } from '../core/agents.js';
 import { APP_ID, APP_NAME, APP_VERSION, CLI_NAME, DATA_DIR_NAME, PLUGIN_NAME } from '../core/app.js';
 import { parseConfig, serializeConfig, setConfigValue, type Config } from '../core/config.js';
@@ -358,11 +362,7 @@ interface Ctx {
    * file, and what it read again before its first change (the measure of a reset's cost).
    */
   carried: { prompt: string | null; note: string | null; read: { before: number; first: number | null; calls: number } | null } | null;
-  /**
-   * Ultracode, as the person set it with /effort (null: not this session), the settings say, or their prompt asks.
-   * `apart`: a switch of its own beside the level, so choosing a level leaves it as it is (Claude Code says so).
-   */
-  ultracode: { command: boolean | null; settings: boolean; prompt: boolean; apart: boolean };
+  ultracode: Ultracode;
   /** Agents at work now that count toward a free mode's N, for the strip. */
   agentsRunning: number;
   /** Notes the session's start found for the model (a changed MCP tool), told with the person's first prompt. */
@@ -4492,7 +4492,7 @@ const AT_WORK = new Set(['pending', 'running', 'waiting']);
 
 /** Ultracode is on: the person's last /effort, else the settings; or the word in their prompt, for that request. */
 function ultracodeOn(c: Ctx): boolean {
-  return (c.ultracode.command ?? c.ultracode.settings) || c.ultracode.prompt;
+  return ultracodeNow(c.ultracode);
 }
 
 /** Ultracode's state into the session's: while on, the agent mode stands aside; when it ends, the setting is back. */
@@ -5760,22 +5760,31 @@ export function register(on: On): void {
     const r = await next(e);
     try {
       const c = await ctxOf($);
-      const a = String(e.args ?? '')
-        .trim()
-        .toLowerCase();
-      // Claude Code's answer first: it tells the switch turned in /effort's own window too, where nothing was typed.
-      const said = /\bUltracode (on|off)\b/.exec(r.text ?? '');
-      if (said) {
-        c.ultracode.command = said[1] === 'on';
-        if (/\bEffort stays\b/.test(r.text!)) c.ultracode.apart = true;
-      } else if (/^ultracode(?:\s+on)?$/.test(a)) c.ultracode.command = true;
-      else if (/^ultracode\s+off$/.test(a) || (!c.ultracode.apart && /^(?:low|medium|high|xhigh|max|auto)$/.test(a))) c.ultracode.command = false;
+      c.ultracode = ultracodeTyped(c.ultracode, String(e.args ?? ''));
       await syncUltracode($, c);
     } catch {
       /* the next prompt reads the settings again */
     }
     return r;
   });
+  // What /effort answered, as the conversation keeps it: `command.run` returns no text for it. It tells the switch turned
+  // in /effort's own window too, where nothing was typed, and that ultracode is a switch apart from the level.
+  on('session.append', { door: 'command' }, async ($, e, next) => {
+    const r = await next(e);
+    try {
+      if (e.agentId !== undefined) return r;
+      const content = e.message.content;
+      const text = typeof content === 'string' ? content : content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+      const c = await ctxOf($);
+      const said = ultracodeSaid(c.ultracode, text);
+      if (said === c.ultracode) return r;
+      c.ultracode = said;
+      await syncUltracode($, c);
+    } catch {
+      /* the command typed tells what it can */
+    }
+    return r;
+  }).catch(($, e, next) => next(e));
   // The main loop's turn while it runs: Claude is working, and /00 asks before it stops that work.
   on('turn.start', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e);
