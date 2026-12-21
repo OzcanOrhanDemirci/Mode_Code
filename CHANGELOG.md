@@ -16,13 +16,16 @@ Mode_Code with the newest Claude Code: ultracode is followed as the separate swi
 ### Fixed
 
 - Ultracode stays on when you change only the effort level. In Claude Code it is a switch of its own beside the level, so `/effort high` leaves it on; Mode_Code took any level as its end, said it was off and brought your parallel agent setting back while Claude Code's workflows still ran the agents. The switch turned in `/effort`'s own window is noticed too ([docs/agents.md](docs/agents.md#ultracode-and-workflows)).
+- With Node.js from Homebrew, the hooks and the `mode-code` command keep working after `brew upgrade`. They were tied to the folder of the version in use at install, which the upgrade removes; every shell command in Claude Code was then refused, with nothing that named the cure. Homebrew's own link is recorded now. If that has already happened to you, run the one-line installer again.
+- The reason of a refusal is on its first line. Claude Code now shows only that line until you open the rest, and it held no more than "Blocked by the safety belt:".
 - `mode-code measure` prices Opus 5.6, Sonnet 5.6 and Fable 5.2. Claude Code starts on the 5.6 models by default, and without a price their use counted for nothing. Sonnet 5.5's cache reads are priced at today's published rate, half of what was assumed.
 - What `mode-code measure` says was read again after a reset no longer counts what the conversation already held at its first call.
 - The answer summary names only what happened: a commit is no longer reported as "git commit/push" when nothing was pushed.
 - When Claude checks that you asked for a step in your own words, the answer it gets says what was checked and what still applies (project locks, other rules, outside content). Before, it said the step "goes on", and the belt could stop that same step seconds later.
 - The installer's screens fit a narrow terminal: lines break between words, and Mo is drawn whole or not at all.
-- `mode-code doctor` no longer warns about a missing `memory-note` skill between a first install and the first session.
+- `mode-code doctor` has no false warning after a first install: not about the `memory-note` skill, and not about a memory folder Claude Code has simply not made yet.
 - Claude is told at a session's start to answer in the language you write in. The plugin's own notes to it are in English, and a Turkish prompt had sometimes been answered in English.
+- A command whose output is cut short (`mode-code status | head`) ends quietly instead of printing an error.
 - In Turkish, a protected branch has one name everywhere ("korumalı dal").
 
 ### Changed
