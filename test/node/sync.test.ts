@@ -67,10 +67,13 @@ test(
         join(a.l.eventsDir, month(NOW), 's1.mod.jsonl'),
         `${JSON.stringify({ v: 1, at: NOW, kind: 'belt', verdict: 'deny', reasons: [`token ${key}`], session: 's1' })}\n`,
       );
+      // Every sync here runs at a time of its own on one clock: on a busy computer this test takes longer than the
+      // seconds between them, and a record stamped with the real time would come after the last one.
       const first = await syncShared(a.local(), a.l, {
         trigger: 'setup',
         session: null,
         writer: 'cli',
+        now: NOW,
         firstStamp: (k) => (changedFromDefaults(a.local()).has(k) ? NOW : 0),
       });
       assert.deepEqual([first?.error, first?.result?.commit, first?.result?.push], [null, 'ok', 'ok']);
@@ -79,7 +82,7 @@ test(
       // B joins: A's files come down, A's changed setting is in effect there.
       run(root, 'clone', '-q', remote, bDir);
       const b = computer(root, 'b', { place: 'github', dir: bDir, remote });
-      const joined = await syncShared(b.local(), b.l, { trigger: 'setup', session: null, writer: 'cli' });
+      const joined = await syncShared(b.local(), b.l, { trigger: 'setup', session: null, writer: 'cli', now: NOW });
       assert.equal(joined?.result?.push, 'ok');
       assert.equal(mergedConfig(b.local(), b.l).config.footer.mode, 'off');
       const copy = readdirSync(join(bDir, 'machines', 'a-0000', 'events', month(NOW)));
@@ -91,7 +94,7 @@ test(
       mkdirSync(join(aDir, 'handoffs', 'app'), { recursive: true });
       writeFileSync(join(aDir, 'handoffs', 'app', '20261013-090000-aaaaaaaa.md'), '---\ntype: handoff\n---\n\n## Next\n\nWrite the tests.\n');
       await syncShared(a.local(), a.l, { trigger: 'turn', session: 's1', writer: 'hook', now: NOW + 1000 });
-      await syncShared(b.local(), b.l, { trigger: 'start', session: 's2', writer: 'hook' });
+      await syncShared(b.local(), b.l, { trigger: 'start', session: 's2', writer: 'hook', now: NOW + 1500 });
       assert.ok(existsSync(join(bDir, 'handoffs', 'app', '20261013-090000-aaaaaaaa.md')));
       const m = mergedConfig(b.local(), b.l);
       assert.deepEqual(
