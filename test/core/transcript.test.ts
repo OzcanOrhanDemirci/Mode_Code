@@ -50,6 +50,22 @@ test('calls that did not run do not count: refused ones, and file tools that fai
   );
 });
 
+test('a shell command that ended carries what it printed; other tools do not', () => {
+  const block = { type: 'tool_result', tool_use_id: 'a', content: [{ type: 'text', text: 'Everything up-to-date' }] };
+  const t = currentTurn([
+    user('push it', '2026-10-12T06:00:00Z'),
+    toolUse('a', 'Bash', { command: 'git push' }),
+    J({ type: 'user', message: { role: 'user', content: [block] } }),
+    toolUse('b', 'Read', { file_path: 'x' }),
+    toolResult('b'),
+    toolUse('c', 'Bash', { command: 'git commit -m x' }), // still running
+  ]);
+  assert.deepEqual(
+    t.uses.map((u) => u.shellResult),
+    [{ ok: true, text: 'Everything up-to-date' }, undefined, undefined],
+  );
+});
+
 test('a tail without the turn start says so', () => {
   const t = currentTurn([toolUse('t1', 'Bash', { command: 'ls' })]);
   assert.equal(t.complete, false);

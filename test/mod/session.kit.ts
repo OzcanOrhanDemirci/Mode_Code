@@ -260,3 +260,23 @@ test('the answer summary is drawn under the answer just finished, on every surfa
   } as any);
   expect((await other.find({ type: 'Text' }))?.text).toBe('Something else.');
 });
+
+test('the answer summary names a commit that was made, and no push that moved nothing', async ($, on) => {
+  const Bash = (e: any) => ({ result: '', text: e.command === 'git push' ? 'Everything up-to-date' : '[main 12231ed] kit' });
+  world(on, { config: { footer: { mode: 'draw' } }, results: { Bash }, answer: 'allow' });
+  on('turn.complete', (_$: any, e: any) => ({ text: e.answer }));
+  on('ui.render', { component: 'AssistantMessage' }, ($: any, e: any) => {
+    const { Text } = $.ui.resolve(e);
+    return h(Text, null, e.props.text) as any;
+  });
+  await $.tool.call({ tool: 'Bash', command: 'git commit -m kit' } as any);
+  await $.tool.call({ tool: 'Bash', command: 'git push' } as any);
+  await $.turn.complete({ answer: 'Saved.', durationMs: 5, isAborted: false, turnId: 't1', reason: 'answer' } as any);
+  const ui: any = await $.ui.mount({
+    plugin: 'mode-code',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    props: { text: 'Saved.', isFirstOfReply: true },
+  } as any);
+  expect((await ui.find({ type: 'Text' }))?.text).toMatch(/Changes made: Yes \(git commit\)/);
+});
