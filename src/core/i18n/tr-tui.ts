@@ -467,9 +467,9 @@ export const trTui: Record<keyof typeof enTui, string> = {
   'about.nameText': 'Ad geçici.',
   'about.claude': "Anthropic tarafından yapılmadı. Claude ve Claude Code, Anthropic'in markalarıdır; neyle çalıştığını söylemek için anılır.",
 
-  'rulename.git.force-push-protected': 'Korunan dala zorla push',
+  'rulename.git.force-push-protected': 'Korumalı dala zorla push',
   'rulename.git.force-push': 'Zorla push',
-  'rulename.git.delete-remote-branch-protected': 'Korunan uzak dalı silmek',
+  'rulename.git.delete-remote-branch-protected': 'Korumalı uzak dalı silmek',
   'rulename.git.delete-remote-branch': 'Uzak dalı silmek',
   'rulename.git.mirror-or-prune': 'Ayna push ya da budama',
   'rulename.git.push-pr-only': "PR'ı atlayıp push",
