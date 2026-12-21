@@ -150,9 +150,9 @@ test("how the committed work held, read from the repository's history, and the r
     );
     assert.deepEqual(r.held, { judged48: 2, fixed48: 1, judged14: 1, fixed14: 1, succeeded: 1, perSuccess: r.tasks.reduce((n, t) => n + t.units, 0) });
     // The reset of a conversation measured here goes on its first task; one whose calls are not here is not counted.
-    assert.deepEqual(r.tasks[2]!.traces.reset, { before: 250_000, ready: 52_000 });
+    assert.deepEqual(r.tasks[2]!.traces.reset, { before: 250_000, ready: 52_000, reread: 12_000 });
     assert.equal(r.resets.count, 1);
-    assert.equal(r.resets.reread, 52_000);
+    assert.equal(r.resets.reread, 12_000);
     // Two calls after the reset: what they no longer read is less than the new start's write, so this one lost a little.
     const saved = 2 * ((210_000 * 0.2) / 1e6) * 0.76 - (40_000 * (4 * 1.25 - 0.2 * 0.76)) / 1e6;
     assert.ok(Math.abs(r.resets.saved! - saved) < 1e-12, String(r.resets.saved));

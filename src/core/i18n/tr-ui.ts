@@ -280,9 +280,9 @@ export const trUi: Record<keyof typeof enUi, string> = {
   'belt.replay.progress': 'Oturum okunuyor: {done} / {total}…',
   'belt.replay.note':
     'Her çağrı, kemerin bugün yargılayacağı gibi, bugünkü ayarlar ve depo durumuyla yargılandı. Hiçbir şey çalıştırılmadı; komut metni gösterilmez.',
-  'rule.git.force-push-protected': 'Korunan bir dala (main, master, release/*) zorla push: ortak geçmişi yeniden yazar.',
+  'rule.git.force-push-protected': 'Korumalı bir dala (main, master, release/*) zorla push: ortak geçmişi yeniden yazar.',
   'rule.git.force-push': 'Diğer dallara zorla push.',
-  'rule.git.delete-remote-branch-protected': 'Uzak depoda korunan bir dalı silmek.',
+  'rule.git.delete-remote-branch-protected': 'Uzak depoda korumalı bir dalı silmek.',
   'rule.git.delete-remote-branch': 'Uzak depoda bir dalı silmek.',
   'rule.git.mirror-or-prune': 'Ayna push ve uzak dal budama; dalları silebilir.',
   'rule.git.push-pr-only': 'Değişikliği yalnız pull request ile alan bir deponun ana dalına doğrudan push.',

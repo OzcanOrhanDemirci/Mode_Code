@@ -112,6 +112,7 @@ Only the 16 basic colours, so the person's terminal theme decides the contrast; 
 | Claude Code's own add-ons                          | Claude Code plugins  | Claude Code eklentileri                         |                                        |
 | a connection to an outside tool                    | outside tool (MCP)   | dış araç (MCP)                                  |                                        |
 | thousands of tokens                                | 250K tokens          | 250 bin token                                   | 250 B ✓                                |
+| a branch with extra protections                    | protected branch     | korumalı dal                                    | korunan dal ✓                          |
 
 The rows marked ✓ live in `src/core/ux/glossary.ts`, and `test/core/ux-glossary.test.ts` reads every message of both languages against them. The rest guide the writing and are not refused:
 

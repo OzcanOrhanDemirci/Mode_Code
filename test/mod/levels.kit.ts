@@ -131,12 +131,27 @@ test('full autonomy: a step the person clearly asked for goes on once Claude quo
     target: 'Q3 plan',
     tool_use_id: 'toolu_r4',
   } as any);
-  expect(String(ok.result)).toMatch(/^Checked: the person asked for this in their own words/);
+  expect(String(ok.result)).toMatch(
+    /^Checked: the person's own words name Q3 plan\..*Project locks, other safety rules and checks on outside content still apply/,
+  );
   expect((await call('toolu_r5')).deny).toBeUndefined();
   expect(w.events().find((e: any) => e.kind === 'request')).toMatchObject({ target: 'Q3 plan' });
   // Their next message: the request is done with.
   await $.prompt.submit({ text: 'Thanks, now the docs.', wait: false, origin: { kind: 'composer' } } as any);
   expect(String((await call('toolu_r6')).deny)).toMatch(/Left to the user|leave this step for the user/i);
+});
+
+test('a checked request about main leaves a pull-request-only lock in effect', async ($, on) => {
+  const w = world(on, { config: { belt: { prOnlyRepos: ['ada/app'] } } });
+  const quote = 'Please push straight to main.';
+  await $.prompt.submit({ text: quote, wait: false, origin: { kind: 'composer' } } as any);
+  const request = (id: string) => $.tool.call({ tool: 'mcp__mode-code__request', quote, target: 'main', tool_use_id: id } as any) as Promise<any>;
+  expect(String((await request('manual')).result)).toMatch(/only in full autonomy/);
+  await $.command.run({ command: '9', args: '' } as any);
+  expect(String((await request('full')).result)).toMatch(/Project locks.*still apply/);
+  const push: any = await $.tool.call({ tool: 'Bash', command: 'git push origin main', tool_use_id: 'push' } as any);
+  expect(String(push.deny)).toMatch(/\[git\.push-pr-only\]/);
+  expect(w.reached).not.toContain('Bash');
 });
 
 test('a folder this session made is its own to remove; one it did not make is asked', async ($, on) => {

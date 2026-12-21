@@ -3716,8 +3716,9 @@ const HANDOFF_TOOL_DEF = {
 
 /**
  * Full autonomy's clear request (the approved table's "net istek"): Claude quotes the person's sentence word for word
- * with the target it names; code finds the sentence in what they typed (pastes aside) and the target in it. Checked,
- * the step on that target goes on in full autonomy with a note, until the person's next prompt.
+ * with the target it names; code finds the sentence in what they typed (pastes aside) and the target in it.
+ * The tool sees no proposed call. The belt checks the actual action, repository and source of its inputs
+ * later, and only eligible full-autonomy rules can use the recorded request.
  */
 const REQUEST_TOOL_DEF = {
   name: 'request',
@@ -3743,7 +3744,7 @@ async function onRequestTool($: $, e: any): Promise<any> {
   if (check !== 'ok') return { result: tIn(c.lang, `mod.request.${check}` as MessageKey, { target: truncate(target, 80) }) };
   await saveProv($, c, (p) => withGrant(p, { target, quote, at: Date.now() }));
   await logEvent($, c, { kind: 'request', target: truncate(maskSecrets(target), 120), quote: truncate(maskSecrets(quote), 300) });
-  return { result: tIn(c.lang, 'mod.request.ok', { target: truncate(target, 80) }) };
+  return { result: tIn(c.lang, c.state.interaction === 'full' ? 'mod.request.ok' : 'mod.request.inactive', { target: truncate(target, 80) }) };
 }
 
 async function registerHandoffTool($: $): Promise<void> {

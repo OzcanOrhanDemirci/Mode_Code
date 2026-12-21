@@ -344,10 +344,13 @@ export function applyInstall(l: Layout, plan: InstallPlan, opts: { config?: Part
   ok &&= step('hook-program', () => {
     cpSync(join(dist, 'hook.mjs'), hook);
   });
+  const initialConfig = { ...cloneDefaults(), ...opts.config };
   ok &&= step('marketplace', () => {
     writeMarketplace(l, dist);
-    // The skills kept in the plugin's folder, as the settings say (a fresh folder each install): docs/skills.md.
-    const kept = syncKeptSkills(l, parseConfig(readText(l.config)).config);
+    // Claude Code can copy the plugin at install time. Use the existing settings or the first install's choices
+    // before it copies anything. Persist new settings only once the plugin and hooks are installed.
+    const config = existsSync(l.config) ? parseConfig(readText(l.config)).config : initialConfig;
+    const kept = syncKeptSkills(l, config);
     return kept.added.length ? `skills kept: ${kept.added.join(', ')}` : undefined;
   });
   let pluginInstalled = false;
@@ -380,8 +383,7 @@ export function applyInstall(l: Layout, plan: InstallPlan, opts: { config?: Part
   let createdConfig = false;
   ok &&= step('config', () => {
     if (existsSync(l.config)) return 'kept';
-    const c = { ...cloneDefaults(), ...opts.config } as Config;
-    saveConfig(l, cloneDefaults(), c, 'setup');
+    saveConfig(l, cloneDefaults(), initialConfig, 'setup');
     createdConfig = true;
   });
   ok &&= step('self-test', () => {
