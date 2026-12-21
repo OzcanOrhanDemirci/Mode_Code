@@ -44,7 +44,7 @@ export async function cmdMeasure(a: Args): Promise<number> {
       t.traces.large ? T('measure.trace.large', { n: t.traces.large }) : null,
       t.traces.touchedAgain.length ? T('measure.trace.again', { n: t.traces.touchedAgain.length }) : null,
       t.traces.fixed.in48h ? T('measure.trace.fixed48') : t.traces.fixed.in14d ? T('measure.trace.fixed14') : null,
-      t.traces.reset ? T('measure.trace.reset', { n: t.traces.reset.ready === null ? '?' : compact(t.traces.reset.ready, ctx.lang) }) : null,
+      t.traces.reset ? T('measure.trace.reset', { n: t.traces.reset.reread === null ? '?' : compact(t.traces.reset.reread, ctx.lang) }) : null,
     ]
       .filter(Boolean)
       .join(' · ');

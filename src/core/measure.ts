@@ -305,7 +305,7 @@ export interface Traces {
   /** The commands that committed, as written (the first 600 characters): what tells the task's own commits by their subject. */
   committed: string[];
   /** The task began a conversation that a reset at a task boundary started: what it read again before its first change. */
-  reset: { before: number; ready: number | null } | null;
+  reset: { before: number; ready: number | null; reread: number | null } | null;
   /**
    * A later commit fixed or took back what the task committed (a `fix:` or `revert:` sharing a code file) within 48
    * hours, and within 14 days; null where the task committed nothing found or the time has not passed yet.
