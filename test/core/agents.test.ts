@@ -262,6 +262,8 @@ test('the state as a file holds it: what is broken falls back, what is right is 
 test('ultracode: beside the effort level a level leaves it on, and what /effort answered counts, typed or not', () => {
   const out = (text: string) => `<local-command-stdout>${text}</local-command-stdout>`;
   const off = { command: null, settings: false, prompt: false, apart: false };
+  // Typed, it is on before any answer is read.
+  for (const args of ['ultracode', 'Ultracode on']) assert.ok(ultracodeNow(ultracodeTyped(off, args)));
   // Claude Code 2.1.354's own answers, as a live session kept them.
   let u = ultracodeSaid(ultracodeTyped(off, 'ultracode'), out('Ultracode on (this session only): dynamic workflows on every task. Effort stays xhigh.'));
   assert.ok(ultracodeNow(u) && u.apart);
